@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 final _logger = Logger('MicOpenButton');
 
@@ -25,26 +26,16 @@ class MicOpenButton extends StatefulWidget {
 class MicOpenButtonState extends State<MicOpenButton> {
   bool _isMicOpen = false;
   bool _isRecording = false;
-  late AudioRecorder _audioRecorder; // Record() 대신 AudioRecorder() 사용
-  io.Socket? _socket;
+  late AudioRecorder _audioRecorder;
+  WebSocketChannel? _channel;
   Timer? _recordingTimer;
   StreamSubscription<RecordState>? _recordSub;
 
   @override
   void initState() {
     super.initState();
-    _audioRecorder = AudioRecorder(); // 올바른 클래스 사용
-    _initializeSocket();
+    _audioRecorder = AudioRecorder();
     _initRecorder();
-  }
-
-  void _initializeSocket() {
-    _socket = io.io(widget.serverUrl, <String, dynamic>{
-      'transports': [
-        'websocket'
-      ],
-      'autoConnect': false,
-    });
   }
 
   void _initRecorder() async {
@@ -66,7 +57,8 @@ class MicOpenButtonState extends State<MicOpenButton> {
   Future<void> _startRecording() async {
     try {
       if (await _audioRecorder.hasPermission()) {
-        _socket?.connect();
+        // 웹소켓 연결
+        _channel = WebSocketChannel.connect(Uri.parse(widget.serverUrl));
 
         setState(() {
           _isMicOpen = true;
@@ -76,6 +68,7 @@ class MicOpenButtonState extends State<MicOpenButton> {
 
         // 0.5초마다 녹음 데이터 전송
         _recordingTimer = Timer.periodic(Duration(milliseconds: 500), (timer) async {
+          print("보냄!");
           await _recordAndSend();
         });
 
@@ -84,15 +77,15 @@ class MicOpenButtonState extends State<MicOpenButton> {
         await _audioRecorder.start(
           RecordConfig(
             encoder: AudioEncoder.aacLc,
-            bitRate: 32000, // 16-bit mono at 22kHz = 352kbps, using 32kbps for AAC compression
-            sampleRate: 22050, // 22kHz
-            numChannels: 1, // mono
+            bitRate: 32000,
+            sampleRate: 22050,
+            numChannels: 1,
           ),
           path: path,
         );
       }
     } catch (e) {
-      _logger.severe('녹음 시작 오류: $e');
+      print('녹음 시작 오류: $e');
     }
   }
 
@@ -104,7 +97,7 @@ class MicOpenButtonState extends State<MicOpenButton> {
         await _audioRecorder.stop();
       }
 
-      _socket?.disconnect();
+      _channel?.sink.close();
 
       setState(() {
         _isMicOpen = false;
@@ -113,21 +106,22 @@ class MicOpenButtonState extends State<MicOpenButton> {
 
       widget.onMicToggle?.call(false);
     } catch (e) {
-      _logger.severe('녹음 중지 오류: $e');
+      print('녹음 중지 오류: $e');
     }
   }
 
   Future<void> _recordAndSend() async {
     try {
-      if (_socket?.connected == true && _isRecording) {
-        // 실제 오디오 데이터를 소켓으로 전송
-        _socket?.emit('audio_data', {
+      if (_channel != null && _isRecording) {
+        // 실제 오디오 데이터를 웹소켓으로 전송
+        final data = {
           'timestamp': DateTime.now().millisecondsSinceEpoch,
           'data': 'audio_chunk_placeholder' // 실제 오디오 데이터로 교체
-        });
+        };
+        _channel?.sink.add(jsonEncode(data));
       }
     } catch (e) {
-      _logger.severe('오디오 전송 오류: $e');
+      print('오디오 전송 오류: $e');
     }
   }
 
@@ -136,8 +130,7 @@ class MicOpenButtonState extends State<MicOpenButton> {
     _recordingTimer?.cancel();
     _recordSub?.cancel();
     _audioRecorder.dispose();
-    _socket?.disconnect();
-    _socket?.dispose();
+    _channel?.sink.close();
     super.dispose();
   }
 

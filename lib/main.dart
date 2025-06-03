@@ -1,12 +1,10 @@
-import 'dart:io';
-
+import 'package:apt/screens/2_login/login.dart';
+import 'package:apt/screens/3_home/_home.dart';
+import 'package:apt/screens/3_screen/_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_template/screens/home/_home.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
-import 'screens/score_view/pdf_viewer.dart';
 
 void removeHive() {}
 
@@ -25,20 +23,36 @@ final themeSeedColorProvider = StateProvider<Color>((ref) => Colors.deepPurple);
 class MyApp extends ConsumerWidget {
   MyApp({super.key});
 
-  /*---------go_router---------*/
   final GoRouter _router = GoRouter(
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => const HomeScreen(),
+        builder: (c, s) => HomeScreen(),
+      ),
+      // GoRoute(
+      //   path: '/',
+      //   builder: (c, s) => Splash(),
+      // ),
+      GoRoute(
+        path: '/login',
+        builder: (c, s) => Login(),
       ),
       GoRoute(
-        path: '/pdf-viewer',
-        builder: (context, state) {
-          final pdfFile = state.extra as File;
-          return PdfViewer(pdfFile: pdfFile);
-        },
-      ),
+        path: '/screen',
+        builder: (c, s) => Screen(),
+      )
+      // GoRoute(
+      //   path: '/home',
+      //   builder: (context, state) => const HomeScreen(),
+      // ),
+      // GoRoute(
+      //   path: '/score',
+      //   builder: (context, state) {
+      //     final pdfFile = state.extra as File;
+      //     return PdfViewer(pdfFile: pdfFile);
+      //   },
+      // ),
+      
     ],
   );
 
@@ -48,7 +62,7 @@ class MyApp extends ConsumerWidget {
     final themeSeedColor = ref.watch(themeSeedColorProvider);
 
     return MaterialApp.router(
-      title: 'APT: Auto Page Turner',
+      title: 'APT',
       theme: ThemeData(
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(

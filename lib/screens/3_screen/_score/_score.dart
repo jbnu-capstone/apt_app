@@ -1,25 +1,65 @@
+// ignore_for_file: avoid_print
+
+import 'dart:io';
+
+import 'package:apt/screens/3_screen/_score/highlight.dart';
+import 'package:apt/screens/3_screen/_score/mic_open_button.dart';
+import 'package:apt/screens/3_screen/_score/pdf_viewer.dart';
 import 'package:flutter/material.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
-import 'highlight.dart';
-import 'mic_open_button.dart';
-
-class ScoreViewer extends StatefulWidget {
+class Score extends StatefulWidget {
   final String serverUrl;
   final Function(double x, double y)? onTap;
+  final File pdfFile;
 
-  const ScoreViewer({
+  const Score({
     super.key,
     required this.serverUrl,
+    required this.pdfFile,
     this.onTap,
   });
 
   @override
-  _ScoreViewerState createState() => _ScoreViewerState();
+  _ScoreState createState() => _ScoreState();
 }
 
-class _ScoreViewerState extends State<ScoreViewer> {
+class _ScoreState extends State<Score> {
+  late WebSocketChannel channel;
   Offset? _highlightPosition; // 단일 하이라이트 위치
   bool _isMicActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      channel = WebSocketChannel.connect(Uri.parse(widget.serverUrl));
+
+      channel.stream.listen(
+        (message) {
+          // 메시지 형식: "x,y"
+          print("$message");
+          List<String> coordinates = message.split(',');
+          if (coordinates.length == 2) {
+            double x = double.parse(coordinates[0]);
+            double y = double.parse(coordinates[1]);
+            print("$x, $y");
+          }
+        },
+        onError: (error) {
+          print('WebSocket 에러 발생: $error');
+          // 여기서 에러 처리 로직 추가 가능
+        },
+        onDone: () {
+          print('WebSocket 연결 종료');
+          // 연결이 종료되었을 때의 처리 로직 추가 가능
+        },
+      );
+    } catch (e) {
+      print('WebSocket 연결 실패: $e');
+      // 연결 실패 시 처리 로직 추가 가능
+    }
+  }
 
   void _setHighlight(double x, double y) {
     setState(() {
@@ -101,7 +141,7 @@ class _ScoreViewerState extends State<ScoreViewer> {
                 children: [
                   // PDF 뷰어
                   Positioned.fill(
-                    child: PdfViewer(), // 기존에 구현된 PDF 뷰어
+                    child: PdfViewer(pdfFile: widget.pdfFile), // 기존에 구현된 PDF 뷰어
                   ),
                   // 단일 하이라이트
                   if (_highlightPosition != null)
@@ -115,24 +155,6 @@ class _ScoreViewerState extends State<ScoreViewer> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// 기존 PDF 뷰어 위젯 (placeholder)
-class PdfViewer extends StatelessWidget {
-  const PdfViewer({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      child: Center(
-        child: Text(
-          'PDF 악보가 여기에 표시됩니다',
-          style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-        ),
       ),
     );
   }
