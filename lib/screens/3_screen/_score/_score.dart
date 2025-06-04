@@ -1,39 +1,51 @@
 // ignore_for_file: avoid_print
 
-import 'dart:io';
-
+import 'package:apt/_providers.dart';
 import 'package:apt/screens/3_screen/_score/highlight.dart';
 import 'package:apt/screens/3_screen/_score/mic_open_button.dart';
 import 'package:apt/screens/3_screen/_score/pdf_viewer.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-class Score extends StatefulWidget {
-  final String serverUrl;
+class Score extends ConsumerStatefulWidget {
   final Function(double x, double y)? onTap;
-  final File pdfFile;
 
   const Score({
     super.key,
-    required this.serverUrl,
-    required this.pdfFile,
     this.onTap,
   });
 
   @override
-  _ScoreState createState() => _ScoreState();
+  ScoreState createState() => ScoreState();
 }
 
-class _ScoreState extends State<Score> {
+class ScoreState extends ConsumerState<Score> {
+  late final Uri serverUri;
   late WebSocketChannel channel;
   Offset? _highlightPosition; // 단일 하이라이트 위치
   bool _isMicActive = false;
+  bool _isInitialized = false;
 
   @override
   void initState() {
     super.initState();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (!_isInitialized) {
+      serverUri = Uri.parse(ref.watch(serverUrlP));
+      _initializeWebSocket();
+      _isInitialized = true;
+    }
+  }
+
+  void _initializeWebSocket() {
     try {
-      channel = WebSocketChannel.connect(Uri.parse(widget.serverUrl));
+      channel = WebSocketChannel.connect(serverUri);
 
       channel.stream.listen(
         (message) {
@@ -103,7 +115,6 @@ class _ScoreState extends State<Score> {
                 Row(
                   children: [
                     MicOpenButton(
-                      serverUrl: widget.serverUrl,
                       onMicToggle: _onMicToggle,
                     ),
                     SizedBox(width: 16),
@@ -141,7 +152,7 @@ class _ScoreState extends State<Score> {
                 children: [
                   // PDF 뷰어
                   Positioned.fill(
-                    child: PdfViewer(pdfFile: widget.pdfFile), // 기존에 구현된 PDF 뷰어
+                    child: PdfViewer(), // 기존에 구현된 PDF 뷰어
                   ),
                   // 단일 하이라이트
                   if (_highlightPosition != null)

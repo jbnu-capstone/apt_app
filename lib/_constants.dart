@@ -1,1 +1,1 @@
-const int INDEX_HOME = 0;
+const String KEY_HOME = 'home';

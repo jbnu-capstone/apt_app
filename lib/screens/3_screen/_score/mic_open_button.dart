@@ -1,21 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:apt/_providers.dart';
 import 'package:flutter/material.dart';
-import 'package:logging/logging.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-final _logger = Logger('MicOpenButton');
-
-class MicOpenButton extends StatefulWidget {
-  final String serverUrl;
+class MicOpenButton extends ConsumerStatefulWidget {
   final Function(bool)? onMicToggle;
 
   const MicOpenButton({
     super.key,
-    required this.serverUrl,
     this.onMicToggle,
   });
 
@@ -23,7 +20,7 @@ class MicOpenButton extends StatefulWidget {
   MicOpenButtonState createState() => MicOpenButtonState();
 }
 
-class MicOpenButtonState extends State<MicOpenButton> {
+class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   bool _isMicOpen = false;
   bool _isRecording = false;
   late AudioRecorder _audioRecorder;
@@ -58,7 +55,7 @@ class MicOpenButtonState extends State<MicOpenButton> {
     try {
       if (await _audioRecorder.hasPermission()) {
         // 웹소켓 연결
-        _channel = WebSocketChannel.connect(Uri.parse(widget.serverUrl));
+        _channel = WebSocketChannel.connect(Uri.parse(ref.watch(serverUrlP)));
 
         setState(() {
           _isMicOpen = true;

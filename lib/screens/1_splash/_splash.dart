@@ -15,16 +15,14 @@ class _SplashState extends State<Splash> {
   void initState() {
     super.initState();
     Future.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) context.go('/login');
+      if (mounted) context.go('/screen'); // login으로 해야!
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Center(
-        child: Text('무한~ 도전~!'),
-      ),
+    return Center(
+      child: Text('무한~ 도전~!'),
     );
   }
 }

@@ -19,15 +19,15 @@ class TabList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    var tabIndex = ref.watch(currentTabIndexP);
-    var tabs = ref.watch(currentTabsP);
+    var currentTabId = ref.watch(currentTabIdP);
+    var tabs = ref.watch(openTabsP);
 
     return ListView(
       children: [
-        for (var entry in tabs.asMap().entries)
+        for (var t in tabs)
           TabItem(
-            tabId: entry.value,
-            isCurrent: tabIndex == entry.key,
+            tabId: t,
+            isCurrent: currentTabId == t,
           )
       ],
     );

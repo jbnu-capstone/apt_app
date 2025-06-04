@@ -1,10 +1,9 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:apt/_providers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 class Home extends ConsumerStatefulWidget {
   const Home({super.key});
@@ -14,8 +13,7 @@ class Home extends ConsumerStatefulWidget {
 }
 
 class HomeState extends ConsumerState<Home> {
-  Uint8List _pdfBytes = Uint8List(0);
-  String _pdfFileName = 'NONE';
+  final String _pdfFileName = 'NONE';
 
   Future<void> _pickPDF() async {
     final result = await FilePicker.platform.pickFiles(
@@ -26,17 +24,9 @@ class HomeState extends ConsumerState<Home> {
     );
 
     if (result != null) {
-      setState(() {
-        _pdfBytes = result.files.single.bytes ?? Uint8List(0);
-        _pdfFileName = result.files.single.name;
-      });
-      // Navigate to the PDF viewer screen
-      if (mounted) {
-        ref.read(currentScoreP.notifier).state = _pdfBytes;
-        context.go('/score');
-      }
-    } else {
-      // User canceled the picker
+      final File file = File(result.files.single.path!);
+      ref.read(currentScoreP.notifier).state = file;
+      ref.read(currentTabIdP.notifier).state = 'score';
     }
   }
 

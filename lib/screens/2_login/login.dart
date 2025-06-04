@@ -15,7 +15,7 @@ class Login extends ConsumerWidget {
       final user = await GoogleSignIn().signIn();
       if (user != null) {
         ref.read(userP.notifier).state = user.email;
-        if (context.mounted) context.go('/home');
+        if (context.mounted) context.go('/screen');
       }
     } catch (error) {
       _logger.severe('로그인 실패: $error');

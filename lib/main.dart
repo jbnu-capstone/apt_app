@@ -1,5 +1,5 @@
+import 'package:apt/screens/1_splash/_splash.dart';
 import 'package:apt/screens/2_login/login.dart';
-import 'package:apt/screens/3_home/_home.dart';
 import 'package:apt/screens/3_screen/_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,12 +27,8 @@ class MyApp extends ConsumerWidget {
     routes: [
       GoRoute(
         path: '/',
-        builder: (c, s) => HomeScreen(),
+        builder: (c, s) => Splash(),
       ),
-      // GoRoute(
-      //   path: '/',
-      //   builder: (c, s) => Splash(),
-      // ),
       GoRoute(
         path: '/login',
         builder: (c, s) => Login(),
