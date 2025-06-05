@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Network / User
 final userP = StateProvider<String>((ref) => '');
-final serverUrlP = StateProvider<String>((ref) => 'ws://210.117.175.69:4080/ws');
 
 // Tab / Score
 final currentTabIdP = StateProvider<String>((ref) => KEY_HOME);

@@ -22,7 +22,6 @@ dependencies:
   hive_flutter: 
 
   # Network
-  socket_io_client:
   web_socket_channel:
 
   # Audio
@@ -54,6 +53,7 @@ dependencies:
   flutter_pdfview: ^1.4.0
   syncfusion_flutter_pdfviewer: ^29.1.37
   printing: ^5.14.2
+  flutter_dotenv:
 
   # path
   go_router: ^14.8.1 
@@ -81,7 +81,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-   - assets/icons/eraser.png
+    - .env
+    - assets/icons/eraser.png
 
   fonts:
     - family: IBMPlexSansKR

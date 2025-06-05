@@ -1,9 +1,9 @@
 // ignore_for_file: avoid_print
 
-import 'package:apt/_providers.dart';
 import 'package:apt/screens/3_screen/_score/highlight.dart';
 import 'package:apt/screens/3_screen/_score/mic_open_button.dart';
 import 'package:apt/screens/3_screen/_score/pdf_viewer.dart';
+import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -21,7 +21,6 @@ class Score extends ConsumerStatefulWidget {
 }
 
 class ScoreState extends ConsumerState<Score> {
-  late final Uri serverUri;
   late WebSocketChannel channel;
   Offset? _highlightPosition; // 단일 하이라이트 위치
   bool _isMicActive = false;
@@ -37,7 +36,6 @@ class ScoreState extends ConsumerState<Score> {
     super.didChangeDependencies();
 
     if (!_isInitialized) {
-      serverUri = Uri.parse(ref.watch(serverUrlP));
       _initializeWebSocket();
       _isInitialized = true;
     }
@@ -45,7 +43,7 @@ class ScoreState extends ConsumerState<Score> {
 
   void _initializeWebSocket() {
     try {
-      channel = WebSocketChannel.connect(serverUri);
+      channel = networkUtil.getChannel("ws");
 
       channel.stream.listen(
         (message) {

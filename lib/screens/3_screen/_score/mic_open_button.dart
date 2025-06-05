@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:apt/_providers.dart';
+import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -55,7 +55,7 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
     try {
       if (await _audioRecorder.hasPermission()) {
         // 웹소켓 연결
-        _channel = WebSocketChannel.connect(Uri.parse(ref.watch(serverUrlP)));
+        _channel = networkUtil.getChannel("ws");
 
         setState(() {
           _isMicOpen = true;
