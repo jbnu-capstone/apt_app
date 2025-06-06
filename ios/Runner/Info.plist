@@ -80,5 +80,13 @@
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>This app needs microphone access to record audio</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>This app needs local network access to communicate with nearby devices</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_flutter._tcp</string>
+	</array>
 </dict>
 </plist>
