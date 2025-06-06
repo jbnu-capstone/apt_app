@@ -7,12 +7,17 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 void removeHive() {}
 
 Future<void> hiveInit() async {
   await Hive.initFlutter();
   // Hive.registerAdapter(SomeAdapter());
+}
+
+Future<void> grantPermission() async {
+  await Permission.microphone.request();
 }
 
 void main() async {
@@ -22,6 +27,8 @@ void main() async {
   networkUtil = NetworkUtil();
 
   runApp(ProviderScope(child: MyApp()));
+
+  await grantPermission();
 }
 
 final themeSeedColorProvider = StateProvider<Color>((ref) => Colors.deepPurple);
@@ -31,29 +38,40 @@ class MyApp extends ConsumerWidget {
 
   final GoRouter _router = GoRouter(
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (c, s) => Splash(),
+      ShellRoute(
+        builder: (context, state, child) {
+          return Scaffold(
+            body: SafeArea(
+              child: child,
+            ),
+          );
+        },
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (c, s) => Splash(),
+          ),
+          GoRoute(
+            path: '/login',
+            builder: (c, s) => Login(),
+          ),
+          GoRoute(
+            path: '/screen',
+            builder: (c, s) => Screen(),
+          )
+          // GoRoute(
+          //   path: '/home',
+          //   builder: (context, state) => const HomeScreen(),
+          // ),
+          // GoRoute(
+          //   path: '/score',
+          //   builder: (context, state) {
+          //     final pdfFile = state.extra as File;
+          //     return PdfViewer(pdfFile: pdfFile);
+          //   },
+          // ),
+        ],
       ),
-      GoRoute(
-        path: '/login',
-        builder: (c, s) => Login(),
-      ),
-      GoRoute(
-        path: '/screen',
-        builder: (c, s) => Screen(),
-      )
-      // GoRoute(
-      //   path: '/home',
-      //   builder: (context, state) => const HomeScreen(),
-      // ),
-      // GoRoute(
-      //   path: '/score',
-      //   builder: (context, state) {
-      //     final pdfFile = state.extra as File;
-      //     return PdfViewer(pdfFile: pdfFile);
-      //   },
-      // ),
     ],
   );
 

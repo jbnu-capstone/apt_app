@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
+import 'package:flutter_sound/flutter_sound.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class MicOpenButton extends ConsumerStatefulWidget {
@@ -23,24 +23,18 @@ class MicOpenButton extends ConsumerStatefulWidget {
 class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   bool _isMicOpen = false;
   bool _isRecording = false;
-  late AudioRecorder _audioRecorder;
+  late FlutterSoundRecorder _audioRecorder;
+  final StreamController<Uint8List> _streamController = StreamController();
   WebSocketChannel? _channel;
   Timer? _recordingTimer;
-  StreamSubscription<RecordState>? _recordSub;
+  final List<int> _audioData = List.empty(growable: true);
+  StreamSubscription<Uint8List>? _streamSubscription;
 
   @override
   void initState() {
     super.initState();
-    _audioRecorder = AudioRecorder();
-    _initRecorder();
-  }
-
-  void _initRecorder() async {
-    _recordSub = _audioRecorder.onStateChanged().listen((recordState) {
-      setState(() {
-        _isRecording = recordState == RecordState.record;
-      });
-    });
+    _channel = networkUtil.getChannel("audio_ws");
+    _audioRecorder = FlutterSoundRecorder();
   }
 
   Future<void> _toggleMic() async {
@@ -53,34 +47,27 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _startRecording() async {
     try {
-      if (await _audioRecorder.hasPermission()) {
-        // 웹소켓 연결
-        _channel = networkUtil.getChannel("ws");
+      await _audioRecorder.openRecorder();
 
-        setState(() {
-          _isMicOpen = true;
-        });
+      setState(() {
+        _isMicOpen = true;
+        _isRecording = true;
+      });
 
-        widget.onMicToggle?.call(true);
+      widget.onMicToggle?.call(true);
 
-        // 0.5초마다 녹음 데이터 전송
-        _recordingTimer = Timer.periodic(Duration(milliseconds: 500), (timer) async {
-          print("보냄!");
-          await _recordAndSend();
-        });
+      await _audioRecorder.startRecorder(
+        codec: Codec.pcm16,
+        toStream: _streamController.sink,
+        numChannels: 1,
+        sampleRate: 22050,
+        bitRate: 352800,
+      );
 
-        final tempDir = await getTemporaryDirectory();
-        final path = '${tempDir.path}/audio_recording.m4a';
-        await _audioRecorder.start(
-          RecordConfig(
-            encoder: AudioEncoder.aacLc,
-            bitRate: 32000,
-            sampleRate: 22050,
-            numChannels: 1,
-          ),
-          path: path,
-        );
-      }
+      _streamSubscription = _streamController.stream.listen((d) => _audioData.addAll(d));
+
+      // 0.5초마다 녹음 데이터 전송
+      _recordingTimer = Timer.periodic(Duration(milliseconds: 500), (timer) async => await _recordAndSend());
     } catch (e) {
       print('녹음 시작 오류: $e');
     }
@@ -88,13 +75,12 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _stopRecording() async {
     try {
+      _audioData.clear();
       _recordingTimer?.cancel();
 
-      if (_isRecording) {
-        await _audioRecorder.stop();
-      }
+      _streamSubscription?.cancel();
 
-      _channel?.sink.close();
+      if (_isRecording) await _audioRecorder.stopRecorder();
 
       setState(() {
         _isMicOpen = false;
@@ -108,14 +94,29 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   }
 
   Future<void> _recordAndSend() async {
+    final now = DateTime.now();
+    print('현재 시간: ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}');
     try {
+      print("$_channel, $_isRecording");
       if (_channel != null && _isRecording) {
-        // 실제 오디오 데이터를 웹소켓으로 전송
-        final data = {
-          'timestamp': DateTime.now().millisecondsSinceEpoch,
-          'data': 'audio_chunk_placeholder' // 실제 오디오 데이터로 교체
-        };
-        _channel?.sink.add(jsonEncode(data));
+        _channel?.sink.add(_audioData);
+
+        if (_audioData.isNotEmpty) {
+          // PCM16 데이터의 바이트 정보 출력
+          print('PCM16 데이터 크기: ${_audioData.length} 바이트');
+
+          // 첫 10개의 샘플 값 출력 (2바이트씩 읽기)
+          print('첫 10개 샘플 값:');
+          for (int i = 0; i < min(20, _audioData.length); i += 2) {
+            if (i + 1 < _audioData.length) {
+              // 2바이트를 16비트 정수로 변환 (Little Endian)
+              int sample = _audioData[i] | (_audioData[i + 1] << 8);
+              print('샘플 ${i ~/ 2}: $sample');
+            }
+          }
+        }
+
+        _audioData.clear();
       }
     } catch (e) {
       print('오디오 전송 오류: $e');
@@ -125,9 +126,10 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   @override
   void dispose() {
     _recordingTimer?.cancel();
-    _recordSub?.cancel();
-    _audioRecorder.dispose();
+    _audioRecorder.closeRecorder();
     _channel?.sink.close();
+    _streamController.close();
+    _audioData.clear();
     super.dispose();
   }
 
