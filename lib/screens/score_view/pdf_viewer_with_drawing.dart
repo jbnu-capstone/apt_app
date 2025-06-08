@@ -1,0 +1,294 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_template/_constants.dart';
+import 'package:go_router/go_router.dart';
+
+import 'stroke_model.dart';
+import 'pdf_drawing_painter.dart';
+import 'package:flutter_template/_providers.dart';
+
+class PdfViewerWithDrawing extends ConsumerStatefulWidget {
+  final File pdfFile;
+  const PdfViewerWithDrawing({Key? key, required this.pdfFile}) : super(key: key);
+
+  @override
+  _PdfViewerWithDrawingState createState() => _PdfViewerWithDrawingState();
+}
+
+class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
+  late PdfViewerController _pdfController;
+
+  List<PdfStroke> _strokes = [];
+  PdfStroke? _currentStroke;
+
+  bool _isDrawing = false;
+  bool _isErasing = false;
+
+  Color _selectedColor = Colors.red;
+  double _selectedThickness = 3.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pdfController = PdfViewerController();
+    _loadDrawingFromJson();
+  }
+
+  Future<void> _loadDrawingFromJson() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final name = widget.pdfFile.path.split('/').last;
+      final file = File('${dir.path}/$name.drawing.json');
+      if (!await file.exists()) return;
+
+      final content = await file.readAsString();
+      final List<dynamic> jsonData = jsonDecode(content);
+
+      setState(() {
+        _strokes = jsonData.map((e) => PdfStroke.fromJson(e as Map<String, dynamic>)).toList();
+      });
+    } catch (e) {}
+  }
+
+  Future<void> _saveDrawingToJson() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final name = widget.pdfFile.path.split('/').last;
+      final file = File('${dir.path}/$name.drawing.json');
+      final data = _strokes.map((s) => s.toJson()).toList();
+      await file.writeAsString(jsonEncode(data));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('필기가 저장되었습니다.')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('저장 오류: $e')),
+      );
+    }
+  }
+
+  void _clearAllStrokes() {
+    setState(() {
+      _strokes.clear();
+    });
+  }
+
+  void _eraseAtPosition(Offset localPosition) {
+    final double zoom = _pdfController.zoomLevel;
+    final Offset scroll = _pdfController.scrollOffset;
+    final int currentPage = _pdfController.pageNumber;
+
+    setState(() {
+      _strokes.removeWhere((stroke) {
+        if (stroke.page != currentPage) return false;
+        return stroke.points.any((pt) {
+          final double dx = pt.dx * zoom - scroll.dx;
+          final double dy = pt.dy * zoom - scroll.dy;
+          return (Offset(dx, dy) - localPosition).distance < 20.0;
+        });
+      });
+    });
+  }
+
+  void _onPanStart(DragStartDetails details) {
+    if (!_isDrawing) return;
+
+    final double zoom = _pdfController.zoomLevel;
+    final Offset scroll = _pdfController.scrollOffset;
+    final Offset widgetPos = details.localPosition;
+
+    final double pdfX = (widgetPos.dx + scroll.dx) / zoom;
+    final double pdfY = (widgetPos.dy + scroll.dy) / zoom;
+
+    final PdfStroke stroke = PdfStroke(
+      page: _pdfController.pageNumber,
+      colorHex: '#${_selectedColor.value.toRadixString(16).substring(2)}',
+      thickness: _selectedThickness,
+      points: [Offset(pdfX, pdfY)],
+    );
+
+    setState(() {
+      _currentStroke = stroke;
+      _strokes.add(stroke);
+    });
+  }
+
+  void _onPanUpdate(DragUpdateDetails details) {
+    if (_isDrawing && _currentStroke != null) {
+      final double zoom = _pdfController.zoomLevel;
+      final Offset scroll = _pdfController.scrollOffset;
+      final Offset widgetPos = details.localPosition;
+      final double pdfX = (widgetPos.dx + scroll.dx) / zoom;
+      final double pdfY = (widgetPos.dy + scroll.dy) / zoom;
+
+      setState(() {
+        _currentStroke!.points.add(Offset(pdfX, pdfY));
+      });
+    } else if (_isErasing) {
+      _eraseAtPosition(details.localPosition);
+    }
+  }
+
+  void _onPanEnd(DragEndDetails details) {
+    _currentStroke = null;
+  }
+
+  Rect _computeInkBounds(PdfStroke stroke) {
+    if (stroke.points.isEmpty) return Rect.zero;
+    double minX = stroke.points.first.dx;
+    double maxX = stroke.points.first.dx;
+    double minY = stroke.points.first.dy;
+    double maxY = stroke.points.first.dy;
+
+    for (var pt in stroke.points) {
+      if (pt.dx < minX) minX = pt.dx;
+      if (pt.dx > maxX) maxX = pt.dx;
+      if (pt.dy < minY) minY = pt.dy;
+      if (pt.dy > maxY) maxY = pt.dy;
+    }
+
+    final double margin = stroke.thickness;
+    return Rect.fromLTRB(
+      minX - margin,
+      minY - margin,
+      maxX + margin,
+      maxY + margin,
+    );
+  }
+
+  Future<void> _handleBack() async {
+    final shouldSave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('저장하시겠습니까?'),
+        content: const Text('현재 드로잉을 저장하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('아니요'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('예'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldSave == true) {
+      final file = ref.read(currentScoreP);
+      await _saveDrawingToJson();
+    }
+    if (context.mounted) {
+      context.go('/');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WillPopScope(
+      onWillPop: () async {
+        await _handleBack();
+        return false;
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('PDF'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _handleBack,
+          ),
+          actions: [
+            Row(
+              children: [
+                IconButton(
+                  icon: Icon(_isDrawing ? Icons.brush : Icons.brush_outlined),
+                  onPressed: () {
+                    setState(() {
+                      _isDrawing = !_isDrawing;
+                      if (_isDrawing) _isErasing = false;
+                    });
+                  },
+                  tooltip: '필기 모드',
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.cleaning_services_outlined,
+                    color: _isErasing ? Colors.blue : null,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _isErasing = !_isErasing;
+                      if (_isErasing) _isDrawing = false;
+                    });
+                  },
+                  tooltip: '지우개 모드',
+                ),
+                PopupMenuButton<Color>(
+                  icon: const Icon(Icons.palette),
+                  onSelected: (color) => setState(() => _selectedColor = color),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(value: Colors.red, child: Text('빨강')),
+                    PopupMenuItem(value: Colors.blue, child: Text('파랑')),
+                    PopupMenuItem(value: Colors.green, child: Text('초록')),
+                    PopupMenuItem(value: Colors.black, child: Text('검정')),
+                  ],
+                ),
+                PopupMenuButton<double>(
+                  icon: const Icon(Icons.linear_scale),
+                  onSelected: (th) => setState(() => _selectedThickness = th),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(value: 2.0, child: Text('두께 2')),
+                    PopupMenuItem(value: 4.0, child: Text('두께 4')),
+                    PopupMenuItem(value: 6.0, child: Text('두께 6')),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _clearAllStrokes,
+                  tooltip: '전체 필기 삭제',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.save_outlined),
+                  onPressed: _saveDrawingToJson,
+                  tooltip: '필기 저장',
+                ),
+              ].expand((w) => [w, const SizedBox(width: 4)]).toList(),
+            ),
+          ],
+        ),
+        body: Stack(
+          children: [
+            SfPdfViewer.file(
+              widget.pdfFile,
+              controller: _pdfController,
+              enableDoubleTapZooming: true,
+            ),
+            IgnorePointer(
+              ignoring: !_isDrawing && !_isErasing,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onPanStart: _onPanStart,
+                onPanUpdate: _onPanUpdate,
+                onPanEnd: _onPanEnd,
+                child: CustomPaint(
+                  painter: PdfDrawingPainter(
+                    strokes: _strokes,
+                    controller: _pdfController,
+                  ),
+                  size: Size.infinite,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
