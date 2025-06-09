@@ -1,4 +1,5 @@
-// 통합된 Home 화면 코드 (go_router 사용 + PDF 목록, 폴더 관리 등 포함)
+// ignore_for_file: use_build_context_synchronously
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter_template/_providers.dart';
 import 'folder_view_screen.dart';
+import '../score_view/pdf_viewer_with_drawing.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -56,20 +58,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       allowedExtensions: ['pdf'],
     );
     if (result != null && result.files.single.path != null) {
-      final file = File(result.files.single.path!);
+      final pickedPath = result.files.single.path!;
+      final originalFile = File(pickedPath);
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = originalFile.path.split('/').last;
+      final appDir = await getApplicationDocumentsDirectory();
+      final uniqueFilePath = '${appDir.path}/$timestamp\_$fileName';
+      final newFile = await originalFile.copy(uniqueFilePath);
+
       setState(() {
-        _pdfFiles.removeWhere((f) => f.path == file.path);
-        _pdfFiles.insert(0, file);
+        _pdfFiles.insert(0, newFile);
       });
       await _savePdfPaths();
-      context.go('/pdf-viewer', extra: file);
+      context.go('/pdf-viewer', extra: newFile);
     }
   }
 
   void _openPDF(File file) {
-    ref.read(currentScoreP.notifier).state = file;
-    ref.read(currentTabIdP.notifier).state = 'score';
-    context.go('/pdf-viewer', extra: file);
+    if (file.existsSync()) {
+      ref.read(currentScoreP.notifier).state = file;
+      ref.read(currentTabIdP.notifier).state = 'score';
+      context.go('/pdf-viewer', extra: file);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('파일이 존재하지 않습니다.')),
+      );
+    }
   }
 
   Future<void> _deleteEntity(FileSystemEntity entity) async {
@@ -115,6 +130,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Future<void> _moveFileToFolder(File file) async {
+    final folderNames = _folders.map((f) => f.path.split('/').last).toList();
+    String? selectedFolder;
+
+    await showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('폴더 선택'),
+        content: DropdownButton<String>(
+          value: selectedFolder,
+          hint: const Text('이동할 폴더 선택'),
+          isExpanded: true,
+          items: folderNames.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
+          onChanged: (value) {
+            selectedFolder = value;
+            Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+
+    if (selectedFolder != null) {
+      final newPath = '${(await getApplicationDocumentsDirectory()).path}/$selectedFolder/${file.path.split('/').last}';
+      await file.rename(newPath);
+      await _loadFolders();
+      await _loadPdfPaths();
+      _searchPdfs();
+    }
+  }
+
   Future<void> _createFolder() async {
     final controller = TextEditingController();
     await showDialog(
@@ -152,7 +197,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _searchPdfs() async {
     final q = _searchQuery.toLowerCase();
-    final files = [..._pdfFiles];
+    final files = <File>[];
+    files.addAll(_pdfFiles);
     for (final f in _folders) {
       files.addAll(f.listSync().whereType<File>().where((e) => e.path.endsWith('.pdf')));
     }
@@ -162,10 +208,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _entityActionMenu(FileSystemEntity entity) => PopupMenuButton<int>(
     onSelected: (v) {
       if (v == 0) _renameEntity(entity);
+      if (v == 1 && entity is File) _moveFileToFolder(entity);
       if (v == 2) _deleteEntity(entity);
     },
     itemBuilder: (_) => [
       const PopupMenuItem(value: 0, child: Text('이름 변경')),
+      const PopupMenuItem(value: 1, child: Text('폴더로 이동')),
       const PopupMenuItem(value: 2, child: Text('삭제')),
     ],
   );
@@ -175,7 +223,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final displayFiles = _searchQuery.isNotEmpty ? _searchResults : _pdfFiles;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Documents', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('A.P.T', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(icon: const Icon(Icons.create_new_folder_outlined), onPressed: _createFolder),
           IconButton(icon: const Icon(Icons.upload_file), onPressed: _pickPDF),
@@ -195,10 +243,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: TextField(
                   autofocus: true,
                   decoration: const InputDecoration(hintText: '파일 이름 검색', border: OutlineInputBorder()),
-                  onChanged: (v) => setState(() {
-                    _searchQuery = v;
+                  onChanged: (v) {
+                    setState(() {
+                      _searchQuery = v;
+                    });
                     _searchPdfs();
-                  }),
+                  },
                 ),
               ),
             ),

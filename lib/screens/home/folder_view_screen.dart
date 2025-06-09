@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import '../score_view/pdf_viewer_with_drawing.dart';
 
 class FolderViewScreen extends ConsumerStatefulWidget {
   final Directory folder;
@@ -52,9 +53,21 @@ class _FolderViewScreenState extends ConsumerState<FolderViewScreen> {
   }
 
   void _openPDF(File file) {
+  if (file.existsSync()) {
     ref.read(currentScoreP.notifier).state = file;
     ref.read(currentTabIdP.notifier).state = 'score';
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PdfViewerWithDrawing(pdfFile: file),
+      ),
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('파일이 존재하지 않습니다.')),
+    );
   }
+}
 
   Future<void> _deletePDF(File file) async {
     if (await file.exists()) {

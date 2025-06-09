@@ -187,6 +187,11 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
     }
     if (context.mounted) {
       context.go('/');
+      
+      final tabId = ref.read(currentTabIdP);
+      if (tabId == 'score'){
+        Navigator.of(context).pop();
+      }
     }
   }
 
