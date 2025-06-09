@@ -1,5 +1,5 @@
 # TODO: change here
-name: flutter_template
+name: apt
 description: flutter template with some useful packages.
 publish_to: 'none'
 
@@ -23,11 +23,12 @@ dependencies:
 
   # Network
   socket_io_client:
+  web_socket_channel: ^3.0.1
 
   # Audio
   record:
+  flutter_sound: ^9.11.3
   permission_handler:
-  logging: ^1.2.0
 
   # Login
   google_sign_in:
@@ -47,9 +48,8 @@ dependencies:
   flutter_dialogs: 
 
   # files
-  file_picker:
+  file_picker: ^8.1.2
   pdf: ^3.11.3
-  #flutter_pdfview: ^1.4.0
   syncfusion_flutter_pdfviewer: ^29.1.39
   syncfusion_flutter_pdf: ^29.1.39
   printing: ^5.14.2
@@ -58,6 +58,9 @@ dependencies:
   # path
   go_router: ^14.8.1 
   path_provider:
+
+  logger: ^2.5.0
+  flutter_dotenv:
 
 
 dev_dependencies:

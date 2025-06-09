@@ -1,20 +1,18 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
-import 'package:logging/logging.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sound/flutter_sound.dart';
+import 'package:logger/logger.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
-final _logger = Logger('MicOpenButton');
-
-class MicOpenButton extends StatefulWidget {
-  final String serverUrl;
+class MicOpenButton extends ConsumerStatefulWidget {
   final Function(bool)? onMicToggle;
 
   const MicOpenButton({
     super.key,
-    required this.serverUrl,
     this.onMicToggle,
   });
 
@@ -22,37 +20,24 @@ class MicOpenButton extends StatefulWidget {
   MicOpenButtonState createState() => MicOpenButtonState();
 }
 
-class MicOpenButtonState extends State<MicOpenButton> {
+class MicOpenButtonState extends ConsumerState<MicOpenButton> {
+  late WebSocketChannel _channel;
+
   bool _isMicOpen = false;
   bool _isRecording = false;
-  late AudioRecorder _audioRecorder; // Record() 대신 AudioRecorder() 사용
-  io.Socket? _socket;
+
+  late FlutterSoundRecorder _audioRecorder;
+
+  final StreamController<Uint8List> _streamController = StreamController();
   Timer? _recordingTimer;
-  StreamSubscription<RecordState>? _recordSub;
+  final List<int> _audioData = List.empty(growable: true);
+  StreamSubscription<Uint8List>? _streamSubscription;
 
   @override
   void initState() {
     super.initState();
-    _audioRecorder = AudioRecorder(); // 올바른 클래스 사용
-    _initializeSocket();
-    _initRecorder();
-  }
-
-  void _initializeSocket() {
-    _socket = io.io(widget.serverUrl, <String, dynamic>{
-      'transports': [
-        'websocket'
-      ],
-      'autoConnect': false,
-    });
-  }
-
-  void _initRecorder() async {
-    _recordSub = _audioRecorder.onStateChanged().listen((recordState) {
-      setState(() {
-        _isRecording = recordState == RecordState.record;
-      });
-    });
+    _channel = networkUtil.getChannel("audio_ws");
+    _audioRecorder = FlutterSoundRecorder(logLevel: Level.off);
   }
 
   Future<void> _toggleMic() async {
@@ -65,46 +50,43 @@ class MicOpenButtonState extends State<MicOpenButton> {
 
   Future<void> _startRecording() async {
     try {
-      if (await _audioRecorder.hasPermission()) {
-        _socket?.connect();
+      await _audioRecorder.openRecorder();
 
-        setState(() {
-          _isMicOpen = true;
-        });
+      setState(() {
+        _isMicOpen = true;
+        _isRecording = true;
+      });
 
-        widget.onMicToggle?.call(true);
+      widget.onMicToggle?.call(true);
 
-        // 0.5초마다 녹음 데이터 전송
-        _recordingTimer = Timer.periodic(Duration(milliseconds: 500), (timer) async {
-          await _recordAndSend();
-        });
+      await _audioRecorder.startRecorder(
+        codec: Codec.pcm16,
+        toStream: _streamController.sink,
+        numChannels: 1,
+        sampleRate: 44100,
+        bitRate: 705600,
+      );
 
-        final tempDir = await getTemporaryDirectory();
-        final path = '${tempDir.path}/audio_recording.m4a';
-        await _audioRecorder.start(
-          RecordConfig(
-            encoder: AudioEncoder.aacLc,
-            bitRate: 32000, // 16-bit mono at 22kHz = 352kbps, using 32kbps for AAC compression
-            sampleRate: 22050, // 22kHz
-            numChannels: 1, // mono
-          ),
-          path: path,
-        );
+      if (_streamSubscription == null) {
+        _streamSubscription = _streamController.stream.listen((d) => _audioData.addAll(d));
+      } else {
+        _streamSubscription?.resume();
       }
+
+      // 0.5초마다 녹음 데이터 전송
+      _recordingTimer = Timer.periodic(Duration(milliseconds: 500), (timer) async => await _recordAndSend());
     } catch (e) {
-      _logger.severe('녹음 시작 오류: $e');
+      print('녹음 시작 오류: $e');
     }
   }
 
   Future<void> _stopRecording() async {
     try {
+      if (_isRecording) await _audioRecorder.stopRecorder();
+
+      _audioData.clear();
       _recordingTimer?.cancel();
-
-      if (_isRecording) {
-        await _audioRecorder.stop();
-      }
-
-      _socket?.disconnect();
+      _streamSubscription?.pause();
 
       setState(() {
         _isMicOpen = false;
@@ -113,31 +95,46 @@ class MicOpenButtonState extends State<MicOpenButton> {
 
       widget.onMicToggle?.call(false);
     } catch (e) {
-      _logger.severe('녹음 중지 오류: $e');
+      print('녹음 중지 오류: $e');
     }
   }
 
   Future<void> _recordAndSend() async {
+    final now = DateTime.now();
+    print('보낸 시간: ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}');
     try {
-      if (_socket?.connected == true && _isRecording) {
-        // 실제 오디오 데이터를 소켓으로 전송
-        _socket?.emit('audio_data', {
-          'timestamp': DateTime.now().millisecondsSinceEpoch,
-          'data': 'audio_chunk_placeholder' // 실제 오디오 데이터로 교체
-        });
+      if (_isRecording) {
+        _channel.sink.add(_audioData);
+
+        // if (_audioData.isNotEmpty) {
+        //   // PCM16 데이터의 바이트 정보 출력
+        //   print('PCM16 데이터 크기: ${_audioData.length} 바이트');
+
+        //   // 첫 10개의 샘플 값 출력 (2바이트씩 읽기)
+        //   print('첫 10개 샘플 값:');
+        //   for (int i = 0; i < min(20, _audioData.length); i += 2) {
+        //     if (i + 1 < _audioData.length) {
+        //       // 2바이트를 16비트 정수로 변환 (Little Endian)
+        //       int sample = _audioData[i] | (_audioData[i + 1] << 8);
+        //       print('샘플 ${i ~/ 2}: $sample');
+        //     }
+        //   }
+        // }
+
+        _audioData.clear();
       }
     } catch (e) {
-      _logger.severe('오디오 전송 오류: $e');
+      print('오디오 전송 오류: $e');
     }
   }
 
   @override
   void dispose() {
     _recordingTimer?.cancel();
-    _recordSub?.cancel();
-    _audioRecorder.dispose();
-    _socket?.disconnect();
-    _socket?.dispose();
+    _audioRecorder.closeRecorder();
+    _channel.sink.close();
+    _streamController.close();
+    _audioData.clear();
     super.dispose();
   }
 

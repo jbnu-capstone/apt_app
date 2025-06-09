@@ -1,12 +1,9 @@
-import 'dart:io';
-
+import 'package:apt/screens/home/_home.dart';
+import 'package:apt/screens/score_view/score.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_template/screens/home/_home.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
-import 'screens/score_view/pdf_viewer_with_drawing.dart';
 
 void removeHive() {}
 
@@ -33,11 +30,8 @@ class MyApp extends ConsumerWidget {
         builder: (context, state) => const HomeScreen(),
       ),
       GoRoute(
-        path: '/pdf-viewer',
-        builder: (context, state) {
-          final pdfFile = state.extra as File;
-          return PdfViewerWithDrawing(pdfFile: pdfFile);
-        },
+        path: '/score',
+        builder: (context, state) => const ScoreView(),
       ),
     ],
   );

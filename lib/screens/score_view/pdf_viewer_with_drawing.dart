@@ -1,20 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:apt/_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_template/_constants.dart';
-import 'package:go_router/go_router.dart';
 
-import 'stroke_model.dart';
 import 'pdf_drawing_painter.dart';
-import 'package:flutter_template/_providers.dart';
+import 'stroke_model.dart';
 
 class PdfViewerWithDrawing extends ConsumerStatefulWidget {
-  final File pdfFile;
-  const PdfViewerWithDrawing({Key? key, required this.pdfFile}) : super(key: key);
+  const PdfViewerWithDrawing({super.key});
 
   @override
   _PdfViewerWithDrawingState createState() => _PdfViewerWithDrawingState();
@@ -42,7 +40,7 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   Future<void> _loadDrawingFromJson() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final name = widget.pdfFile.path.split('/').last;
+      final name = ref.watch(currentScoreP).path.split('/').last;
       final file = File('${dir.path}/$name.drawing.json');
       if (!await file.exists()) return;
 
@@ -58,7 +56,7 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   Future<void> _saveDrawingToJson() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final name = widget.pdfFile.path.split('/').last;
+      final name = ref.watch(currentScoreP).path.split('/').last;
       final file = File('${dir.path}/$name.drawing.json');
       final data = _strokes.map((s) => s.toJson()).toList();
       await file.writeAsString(jsonEncode(data));
@@ -266,7 +264,7 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
         body: Stack(
           children: [
             SfPdfViewer.file(
-              widget.pdfFile,
+              ref.watch(currentScoreP),
               controller: _pdfController,
               enableDoubleTapZooming: true,
             ),

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter_template/_constants.dart';
-import 'package:flutter_template/util/list_notifier.dart';
+import 'package:apt/_constants.dart';
+import 'package:apt/util/list_notifier.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Network / User
