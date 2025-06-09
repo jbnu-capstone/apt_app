@@ -150,31 +150,32 @@ class PdfViewerState extends ConsumerState<PdfViewer> {
               ref.watch(currentScoreP),
               controller: _pdfViewerController,
             ),
-            GestureDetector(
-              onPanUpdate: (details) {
-                RenderBox renderBox = context.findRenderObject() as RenderBox;
-                Offset localPosition = renderBox.globalToLocal(details.globalPosition);
+            if (_isDrawing)
+              GestureDetector(
+                onPanUpdate: (details) {
+                  RenderBox renderBox = context.findRenderObject() as RenderBox;
+                  Offset localPosition = renderBox.globalToLocal(details.globalPosition);
 
-                if (_isDrawing) {
-                  setState(() {
-                    _points.add(localPosition); // 드로잉 포인트 추가
-                  });
-                } else if (_isErasing) {
-                  _eraseDrawing(localPosition); // 지우개로 포인트 삭제
-                }
-              },
-              onPanEnd: (details) {
-                if (_isDrawing) {
-                  setState(() {
-                    _points.add(Offset.zero); // 드로잉 종료 표시
-                  });
-                }
-              },
-              child: CustomPaint(
-                painter: DrawingPainter(_points),
-                size: Size.infinite,
+                  if (_isDrawing) {
+                    setState(() {
+                      _points.add(localPosition); // 드로잉 포인트 추가
+                    });
+                  } else if (_isErasing) {
+                    _eraseDrawing(localPosition); // 지우개로 포인트 삭제
+                  }
+                },
+                onPanEnd: (details) {
+                  if (_isDrawing) {
+                    setState(() {
+                      _points.add(Offset.zero); // 드로잉 종료 표시
+                    });
+                  }
+                },
+                child: CustomPaint(
+                  painter: DrawingPainter(_points),
+                  size: Size.infinite,
+                ),
               ),
-            ),
           ],
         ),
       ),

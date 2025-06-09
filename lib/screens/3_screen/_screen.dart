@@ -2,7 +2,6 @@ import 'package:apt/_constants.dart';
 import 'package:apt/_providers.dart';
 import 'package:apt/screens/3_screen/_home/_home.dart';
 import 'package:apt/screens/3_screen/_score/_score.dart';
-import 'package:apt/screens/3_screen/tab_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,7 +15,7 @@ class Screen extends ConsumerWidget {
 
     return Stack(
       children: [
-        TabList(),
+        // TabList(),
         isHome ? Home() : Score(),
       ],
     );

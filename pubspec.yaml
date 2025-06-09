@@ -27,7 +27,7 @@ dependencies:
   # Audio
   record:
   permission_handler:
-  logging: ^1.2.0
+  logger: ^2.5.0
 
   # Login
   google_sign_in:

@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sound/flutter_sound.dart';
+import 'package:logger/logger.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class MicOpenButton extends ConsumerStatefulWidget {
@@ -21,11 +21,14 @@ class MicOpenButton extends ConsumerStatefulWidget {
 }
 
 class MicOpenButtonState extends ConsumerState<MicOpenButton> {
+  late WebSocketChannel _channel;
+
   bool _isMicOpen = false;
   bool _isRecording = false;
+
   late FlutterSoundRecorder _audioRecorder;
+
   final StreamController<Uint8List> _streamController = StreamController();
-  WebSocketChannel? _channel;
   Timer? _recordingTimer;
   final List<int> _audioData = List.empty(growable: true);
   StreamSubscription<Uint8List>? _streamSubscription;
@@ -34,7 +37,7 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   void initState() {
     super.initState();
     _channel = networkUtil.getChannel("audio_ws");
-    _audioRecorder = FlutterSoundRecorder();
+    _audioRecorder = FlutterSoundRecorder(logLevel: Level.off);
   }
 
   Future<void> _toggleMic() async {
@@ -47,6 +50,7 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _startRecording() async {
     try {
+
       await _audioRecorder.openRecorder();
 
       setState(() {
@@ -60,11 +64,15 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
         codec: Codec.pcm16,
         toStream: _streamController.sink,
         numChannels: 1,
-        sampleRate: 22050,
-        bitRate: 352800,
+        sampleRate: 44100,
+        bitRate: 705600,
       );
 
-      _streamSubscription = _streamController.stream.listen((d) => _audioData.addAll(d));
+      if (_streamSubscription == null) {
+        _streamSubscription = _streamController.stream.listen((d) => _audioData.addAll(d));
+      } else {
+        _streamSubscription?.resume();
+      }
 
       // 0.5초마다 녹음 데이터 전송
       _recordingTimer = Timer.periodic(Duration(milliseconds: 500), (timer) async => await _recordAndSend());
@@ -75,12 +83,11 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _stopRecording() async {
     try {
+      if (_isRecording) await _audioRecorder.stopRecorder();
+
       _audioData.clear();
       _recordingTimer?.cancel();
-
-      _streamSubscription?.cancel();
-
-      if (_isRecording) await _audioRecorder.stopRecorder();
+      _streamSubscription?.pause();
 
       setState(() {
         _isMicOpen = false;
@@ -95,26 +102,25 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _recordAndSend() async {
     final now = DateTime.now();
-    print('현재 시간: ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}');
+    print('보낸 시간: ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}');
     try {
-      print("$_channel, $_isRecording");
-      if (_channel != null && _isRecording) {
-        _channel?.sink.add(_audioData);
+      if (_isRecording) {
+        _channel.sink.add(_audioData);
 
-        if (_audioData.isNotEmpty) {
-          // PCM16 데이터의 바이트 정보 출력
-          print('PCM16 데이터 크기: ${_audioData.length} 바이트');
+        // if (_audioData.isNotEmpty) {
+        //   // PCM16 데이터의 바이트 정보 출력
+        //   print('PCM16 데이터 크기: ${_audioData.length} 바이트');
 
-          // 첫 10개의 샘플 값 출력 (2바이트씩 읽기)
-          print('첫 10개 샘플 값:');
-          for (int i = 0; i < min(20, _audioData.length); i += 2) {
-            if (i + 1 < _audioData.length) {
-              // 2바이트를 16비트 정수로 변환 (Little Endian)
-              int sample = _audioData[i] | (_audioData[i + 1] << 8);
-              print('샘플 ${i ~/ 2}: $sample');
-            }
-          }
-        }
+        //   // 첫 10개의 샘플 값 출력 (2바이트씩 읽기)
+        //   print('첫 10개 샘플 값:');
+        //   for (int i = 0; i < min(20, _audioData.length); i += 2) {
+        //     if (i + 1 < _audioData.length) {
+        //       // 2바이트를 16비트 정수로 변환 (Little Endian)
+        //       int sample = _audioData[i] | (_audioData[i + 1] << 8);
+        //       print('샘플 ${i ~/ 2}: $sample');
+        //     }
+        //   }
+        // }
 
         _audioData.clear();
       }
@@ -127,7 +133,7 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   void dispose() {
     _recordingTimer?.cancel();
     _audioRecorder.closeRecorder();
-    _channel?.sink.close();
+    _channel.sink.close();
     _streamController.close();
     _audioData.clear();
     super.dispose();
