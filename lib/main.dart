@@ -1,9 +1,12 @@
 import 'package:apt/screens/home/_home.dart';
 import 'package:apt/screens/score_view/score.dart';
+import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 void removeHive() {}
 
@@ -12,9 +15,19 @@ Future<void> hiveInit() async {
   // Hive.registerAdapter(SomeAdapter());
 }
 
+Future<void> grantPermission() async {
+  await Permission.microphone.request();
+}
+
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   await hiveInit();
+  await dotenv.load(fileName: ".env");
+  networkUtil = NetworkUtil();
+
   runApp(ProviderScope(child: MyApp()));
+
+  await grantPermission();
 }
 
 final themeSeedColorProvider = StateProvider<Color>((ref) => Colors.deepPurple);
@@ -22,16 +35,26 @@ final themeSeedColorProvider = StateProvider<Color>((ref) => Colors.deepPurple);
 class MyApp extends ConsumerWidget {
   MyApp({super.key});
 
-  /*---------go_router---------*/
   final GoRouter _router = GoRouter(
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const HomeScreen(),
-      ),
-      GoRoute(
-        path: '/score',
-        builder: (context, state) => const ScoreView(),
+      ShellRoute(
+        builder: (context, state, child) {
+          return Scaffold(
+            body: SafeArea(
+              child: child,
+            ),
+          );
+        },
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (c, s) => HomeScreen(),
+          ),
+          GoRoute(
+            path: '/score',
+            builder: (c, s) => ScoreView(),
+          )
+        ],
       ),
     ],
   );
@@ -42,7 +65,7 @@ class MyApp extends ConsumerWidget {
     final themeSeedColor = ref.watch(themeSeedColorProvider);
 
     return MaterialApp.router(
-      title: 'APT: Auto Page Turner',
+      title: 'APT',
       theme: ThemeData(
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(

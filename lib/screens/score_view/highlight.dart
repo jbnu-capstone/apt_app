@@ -41,7 +41,7 @@ class _HighlightState extends State<Highlight> with SingleTickerProviderStateMix
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.elasticOut,
+      curve: Curves.linear,
     ));
 
     _currentPosition = Offset(widget.x, widget.y);

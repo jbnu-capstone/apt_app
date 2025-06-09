@@ -85,6 +85,7 @@ flutter:
   uses-material-design: true
   assets:
    - assets/icons/eraser.png
+   - .env
 
   fonts:
     - family: IBMPlexSansKR
