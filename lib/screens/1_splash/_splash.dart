@@ -22,7 +22,17 @@ class _SplashState extends State<Splash> {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text('무한~ 도전~!'),
+      child: SizedBox(
+        child: Text(
+          '무한~ 도전~!',
+          style: TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+            letterSpacing: 2,
+          ),
+        ),
+      ),
     );
   }
 }
