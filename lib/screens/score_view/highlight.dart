@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 class Highlight extends StatefulWidget {
   final double x;
   final double y;
-  final double size;
+  final double width;
+  final double height;
   final Color color;
   final Color borderColor;
 
@@ -11,7 +12,8 @@ class Highlight extends StatefulWidget {
     super.key,
     required this.x,
     required this.y,
-    this.size = 20,
+    required this.width,
+    required this.height,
     this.color = const Color(0x80FFFF00),
     this.borderColor = Colors.orange,
   });
@@ -26,19 +28,21 @@ class _HighlightState extends State<Highlight> with SingleTickerProviderStateMix
   late Animation<double> _scaleAnimation;
 
   Offset _currentPosition = Offset.zero;
+  Offset _currentScale = Offset.zero;
   final bool _isFirstBuild = true;
 
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: Duration(milliseconds: 400),
+      duration: Duration(milliseconds: 500),
       vsync: this,
     );
 
+    _currentScale = Offset(widget.width, widget.height);
     _scaleAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
+      begin: 0.95,
+      end: 1,
     ).animate(CurvedAnimation(
       parent: _animationController,
       curve: Curves.linear,
@@ -50,7 +54,7 @@ class _HighlightState extends State<Highlight> with SingleTickerProviderStateMix
       end: _currentPosition,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.easeInOut,
+      curve: Curves.linear,
     ));
 
     _animationController.forward();
@@ -97,13 +101,13 @@ class _HighlightState extends State<Highlight> with SingleTickerProviderStateMix
       builder: (context, child) {
         final position = _positionAnimation.value;
         return Positioned(
-          left: position.dx - widget.size / 2,
-          top: position.dy - widget.size / 2,
+          left: position.dx - widget.width / 2,
+          top: position.dy - widget.height / 2,
           child: Transform.scale(
             scale: _scaleAnimation.value,
             child: Container(
-              width: widget.size,
-              height: widget.size,
+              width: widget.width,
+              height: widget.height,
               decoration: BoxDecoration(
                 color: widget.color,
                 border: Border.all(color: widget.borderColor, width: 2),

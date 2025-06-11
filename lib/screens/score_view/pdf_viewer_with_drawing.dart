@@ -15,10 +15,10 @@ class PdfViewerWithDrawing extends ConsumerStatefulWidget {
   const PdfViewerWithDrawing({super.key});
 
   @override
-  _PdfViewerWithDrawingState createState() => _PdfViewerWithDrawingState();
+  PdfViewerWithDrawingState createState() => PdfViewerWithDrawingState();
 }
 
-class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
+class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   late PdfViewerController _pdfController;
 
   List<PdfStroke> _strokes = [];
@@ -50,7 +50,9 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
       setState(() {
         _strokes = jsonData.map((e) => PdfStroke.fromJson(e as Map<String, dynamic>)).toList();
       });
-    } catch (e) {}
+    } catch (e) {
+      print(e);
+    }
   }
 
   Future<void> _saveDrawingToJson() async {
@@ -61,13 +63,17 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
       final data = _strokes.map((s) => s.toJson()).toList();
       await file.writeAsString(jsonEncode(data));
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('필기가 저장되었습니다.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('필기가 저장되었습니다.')),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('저장 오류: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('저장 오류: $e')),
+        );
+      }
     }
   }
 
@@ -104,11 +110,15 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
     final double pdfX = (widgetPos.dx + scroll.dx) / zoom;
     final double pdfY = (widgetPos.dy + scroll.dy) / zoom;
 
+    print("$pdfX, $pdfY");
+
     final PdfStroke stroke = PdfStroke(
       page: _pdfController.pageNumber,
       colorHex: '#${_selectedColor.value.toRadixString(16).substring(2)}',
       thickness: _selectedThickness,
-      points: [Offset(pdfX, pdfY)],
+      points: [
+        Offset(pdfX, pdfY)
+      ],
     );
 
     setState(() {
@@ -185,11 +195,20 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
     }
     if (context.mounted) {
       context.go('/');
+
+      final tabId = ref.read(currentTabIdP);
+      if (tabId == 'score') {
+        Navigator.of(context).pop();
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(scoreOffset, (prev, next) {
+      _pdfController.jumpTo(yOffset: next.dy);
+    });
+
     return WillPopScope(
       onWillPop: () async {
         await _handleBack();
@@ -257,7 +276,12 @@ class _PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
                   onPressed: _saveDrawingToJson,
                   tooltip: '필기 저장',
                 ),
-              ].expand((w) => [w, const SizedBox(width: 4)]).toList(),
+              ]
+                  .expand((w) => [
+                        w,
+                        const SizedBox(width: 4)
+                      ])
+                  .toList(),
             ),
           ],
         ),

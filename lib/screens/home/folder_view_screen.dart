@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:apt/_providers.dart';
+import 'package:apt/screens/score_view/pdf_viewer_with_drawing.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,11 +27,7 @@ class _FolderViewScreenState extends ConsumerState<FolderViewScreen> {
   }
 
   void _loadFolderPdfs() {
-    final files = widget.folder
-        .listSync()
-        .whereType<File>()
-        .where((file) => file.path.endsWith('.pdf'))
-        .toList();
+    final files = widget.folder.listSync().whereType<File>().where((file) => file.path.endsWith('.pdf')).toList();
 
     setState(() {
       _pdfFiles = files;
@@ -39,11 +36,7 @@ class _FolderViewScreenState extends ConsumerState<FolderViewScreen> {
 
   Future<void> _loadAllFolders() async {
     final baseDir = await getApplicationDocumentsDirectory();
-    final dirs = baseDir
-        .listSync()
-        .whereType<Directory>()
-        .where((d) => d.path != widget.folder.path)
-        .toList();
+    final dirs = baseDir.listSync().whereType<Directory>().where((d) => d.path != widget.folder.path).toList();
 
     setState(() {
       _allFolders = dirs;
@@ -51,8 +44,20 @@ class _FolderViewScreenState extends ConsumerState<FolderViewScreen> {
   }
 
   void _openPDF(File file) {
-    ref.read(currentScoreP.notifier).state = file;
-    ref.read(currentTabIdP.notifier).state = 'score';
+    if (file.existsSync()) {
+      ref.read(currentScoreP.notifier).state = file;
+      ref.read(currentTabIdP.notifier).state = 'score';
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PdfViewerWithDrawing(),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('파일이 존재하지 않습니다.')),
+      );
+    }
   }
 
   Future<void> _deletePDF(File file) async {
@@ -74,9 +79,7 @@ class _FolderViewScreenState extends ConsumerState<FolderViewScreen> {
         title: const Text('이동할 폴더 선택'),
         content: DropdownButtonFormField<String>(
           value: selected,
-          items: folderNames
-              .map((name) => DropdownMenuItem(value: name, child: Text(name)))
-              .toList(),
+          items: folderNames.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
           onChanged: (value) => selected = value,
         ),
         actions: [
@@ -108,7 +111,9 @@ class _FolderViewScreenState extends ConsumerState<FolderViewScreen> {
   Future<void> _pickPDF() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
+      allowedExtensions: [
+        'pdf'
+      ],
     );
 
     if (result != null && result.files.single.path != null) {

@@ -63,8 +63,8 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
         codec: Codec.pcm16,
         toStream: _streamController.sink,
         numChannels: 1,
-        sampleRate: 44100,
-        bitRate: 705600,
+        sampleRate: 22050,
+        bitRate: 352800,
       );
 
       if (_streamSubscription == null) {

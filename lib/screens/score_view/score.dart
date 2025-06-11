@@ -26,6 +26,7 @@ class ScoreView extends ConsumerStatefulWidget {
 class ScoreState extends ConsumerState<ScoreView> {
   late WebSocketChannel _channel;
   Offset? _highlightPosition; // 단일 하이라이트 위치
+  Offset? _highlightSize; // 단일 하이라이트 크기
   bool _isMicActive = false;
   bool _isInitialized = false;
 
@@ -66,6 +67,7 @@ class ScoreState extends ConsumerState<ScoreView> {
               int page = double.parse(data["page_number"].toString()).toInt();
 
               ref.read(scoreOffset.notifier).state = Offset(x1, y1);
+              ref.read(scoreOffset2.notifier).state = Offset(x2, y2);
               ref.read(scorePage.notifier).state = page;
 
               print("POINT: ${ref.read(scoreOffset).toString()}");
@@ -98,22 +100,26 @@ class ScoreState extends ConsumerState<ScoreView> {
 
   @override
   Widget build(BuildContext context) {
+    const pdfViewer = PdfViewerWithDrawing();
+
     _highlightPosition = ref.watch(scoreOffset);
+    _highlightSize = ref.watch(scoreOffset2);
 
     return Stack(
       children: [
         // PDF 뷰어
-        Positioned.fill(child: PdfViewerWithDrawing()),
+        Positioned.fill(child: pdfViewer),
         // 단일 하이라이트
         if (_highlightPosition != null)
           Highlight(
             x: _highlightPosition!.dx,
             y: _highlightPosition!.dy,
-            size: 24,
+            width: _highlightSize!.dx - _highlightPosition!.dx,
+            height: _highlightSize!.dy - _highlightPosition!.dy,
           ),
         Positioned(
-          right: 16,
-          bottom: 16,
+          right: 32,
+          bottom: 32,
           child: MicOpenButton(
             onMicToggle: _onMicToggle,
           ),

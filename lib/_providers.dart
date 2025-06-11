@@ -14,7 +14,8 @@ final openTabsP = ListNotifierProvider<String>((ref) => ListNotifier<String>([])
 
 // Score
 final currentScoreP = StateProvider<File>((ref) => File('/'));
-final scoreOffset = StateProvider<Offset>((ref) => Offset(0, 0));
+final scoreOffset = StateProvider<Offset>((ref) => Offset(220, 200));
+final scoreOffset2 = StateProvider<Offset>((ref) => Offset(240, 320));
 final scorePage = StateProvider<int>((ref) => 0);
 
 // Settings
