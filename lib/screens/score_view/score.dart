@@ -3,7 +3,6 @@
 import 'dart:convert';
 
 import 'package:apt/_providers.dart';
-import 'package:apt/screens/score_view/highlight.dart';
 import 'package:apt/screens/score_view/mic_open_button.dart';
 import 'package:apt/screens/score_view/pdf_viewer_with_drawing.dart';
 import 'package:apt/util/network.dart';
@@ -25,8 +24,7 @@ class ScoreView extends ConsumerStatefulWidget {
 
 class ScoreState extends ConsumerState<ScoreView> {
   late WebSocketChannel _channel;
-  Offset? _highlightPosition; // 단일 하이라이트 위치
-  Offset? _highlightSize; // 단일 하이라이트 크기
+  Rect? _highlightPosition;
   bool _isMicActive = false;
   bool _isInitialized = false;
 
@@ -45,10 +43,6 @@ class ScoreState extends ConsumerState<ScoreView> {
     }
   }
 
-  Offset calculateCoords(Offset point) {
-    return Offset(1, 1);
-  }
-
   void _initializeWebSocket() {
     print("initWebSocket!");
     try {
@@ -56,7 +50,7 @@ class ScoreState extends ConsumerState<ScoreView> {
 
       _channel.stream.listen(
         (message) {
-          if (message.toString().contains("x1")) {
+          if (mounted && message.toString().contains("x1")) {
             Map<String, dynamic> data = jsonDecode(message);
 
             if (data.length == 5) {
@@ -66,14 +60,10 @@ class ScoreState extends ConsumerState<ScoreView> {
               double y2 = double.parse(data["y2"].toString());
               int page = double.parse(data["page_number"].toString()).toInt();
 
-              ref.read(scoreOffset.notifier).state = Offset(x1, y1);
-              ref.read(scoreOffset2.notifier).state = Offset(x2, y2);
-              ref.read(scorePage.notifier).state = page;
+              ref.read(predictedScorePositionP.notifier).state = Rect.fromLTRB(x1, y1, x2, y2);
+              ref.read(predictedScorePageP.notifier).state = page;
 
-              print("POINT: ${ref.read(scoreOffset).toString()}");
-
-              final now = DateTime.now();
-              print("받은 시간 : ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}");
+              print("변환 후 POINT: ($x1, $y1) ($x2, $y2), ${page + 1}");
             }
           }
         },
@@ -101,22 +91,12 @@ class ScoreState extends ConsumerState<ScoreView> {
   @override
   Widget build(BuildContext context) {
     const pdfViewer = PdfViewerWithDrawing();
-
-    _highlightPosition = ref.watch(scoreOffset);
-    _highlightSize = ref.watch(scoreOffset2);
+    _highlightPosition = ref.watch(predictedScorePositionP);
 
     return Stack(
       children: [
         // PDF 뷰어
         Positioned.fill(child: pdfViewer),
-        // 단일 하이라이트
-        if (_highlightPosition != null)
-          Highlight(
-            x: _highlightPosition!.dx,
-            y: _highlightPosition!.dy,
-            width: _highlightSize!.dx - _highlightPosition!.dx,
-            height: _highlightSize!.dy - _highlightPosition!.dy,
-          ),
         Positioned(
           right: 32,
           bottom: 32,

@@ -1,120 +1,149 @@
+import 'package:apt/_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class Highlight extends StatefulWidget {
-  final double x;
-  final double y;
-  final double width;
-  final double height;
+// Provider for highlight position and size using Rect
+
+class Highlight extends HookConsumerWidget {
   final Color color;
   final Color borderColor;
 
   const Highlight({
     super.key,
-    required this.x,
-    required this.y,
-    required this.width,
-    required this.height,
     this.color = const Color(0x80FFFF00),
     this.borderColor = Colors.orange,
   });
 
   @override
-  _HighlightState createState() => _HighlightState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final highlightData = ref.watch(predictedScorePositionP);
+    final pdfSize = ref.watch(pdfSizeP);
+    final pdfOffset = ref.watch(pdfOffsetP);
+    final pdfZoom = ref.watch(pdfZoomP);
+    final pdfScaleFactor = ref.watch(pdfScaleFactorP);
 
-class _HighlightState extends State<Highlight> with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<Offset> _positionAnimation;
-  late Animation<double> _scaleAnimation;
+    // print('pdfOffset: $pdfOffset, pdfZoom: $pdfZoom, pdfSize: $pdfSize, highlightData: $highlightData');
+    
+    // 비율값을 실제 화면 좌표로 변환
+    final actualPosition = useMemoized(() {
+      // 비율값을 PDF 내부 좌표로 변환 (pdfSize는 PDF의 원본 크기)
+      final pdfInternalLeft = highlightData.left * pdfSize.width * pdfScaleFactor;
+      final pdfInternalTop = highlightData.top * pdfSize.height * pdfScaleFactor;
+      final pdfInternalWidth = highlightData.width * pdfSize.width * pdfScaleFactor;
+      final pdfInternalHeight = highlightData.height * pdfSize.height * pdfScaleFactor;
+      
+      // PDF 내부 좌표를 화면 좌표로 변환 (드로잉과 동일한 방식)
+      final actualLeft = (pdfInternalLeft - pdfOffset.dx) * pdfZoom;
+      final actualTop = (pdfInternalTop - pdfOffset.dy) * pdfZoom;
+      final actualWidth = pdfInternalWidth * pdfZoom;
+      final actualHeight = pdfInternalHeight * pdfZoom;
 
-  Offset _currentPosition = Offset.zero;
-  Offset _currentScale = Offset.zero;
-  final bool _isFirstBuild = true;
+      return Rect.fromLTWH(actualLeft, actualTop, actualWidth, actualHeight);
+    }, [
+      highlightData,
+      pdfSize,
+      pdfOffset,
+      pdfZoom,
+      pdfScaleFactor,
+    ]);
 
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      duration: Duration(milliseconds: 500),
-      vsync: this,
+    final previousActualPosition = usePrevious(actualPosition);
+    final previousHighlightData = usePrevious(highlightData);
+
+    // useAnimationController로 애니메이션 컨트롤러 생성
+    final animationController = useAnimationController(
+      duration: const Duration(milliseconds: 300),
     );
 
-    _currentScale = Offset(widget.width, widget.height);
-    _scaleAnimation = Tween<double>(
-      begin: 0.95,
-      end: 1,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.linear,
-    ));
+    // Tween은 한 번만 생성하고, 이후에는 begin/end 값만 변경합니다.
+    final positionTween = useMemoized(() => RectTween(begin: actualPosition, end: actualPosition));
+    final scaleTween = useMemoized(() => Tween<double>(begin: 1.0, end: 1.0));
 
-    _currentPosition = Offset(widget.x, widget.y);
-    _positionAnimation = Tween<Offset>(
-      begin: _currentPosition,
-      end: _currentPosition,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.linear,
-    ));
+    // Tween으로부터 Animation을 생성합니다.
+    final positionAnimation = useMemoized(() => positionTween.animate(CurvedAnimation(parent: animationController, curve: Curves.linear)), [
+      animationController
+    ]);
 
-    _animationController.forward();
-  }
+    final scaleAnimation = useMemoized(() => scaleTween.animate(CurvedAnimation(parent: animationController, curve: Curves.linear)), [
+      animationController
+    ]);
 
-  @override
-  void didUpdateWidget(Highlight oldWidget) {
-    super.didUpdateWidget(oldWidget);
+    // highlightData 변경시 애니메이션 처리
+    useEffect(() {
+      final didHighlightChange = previousHighlightData != null && previousHighlightData != highlightData;
 
-    // 위치가 변경되면 현재 애니메이션 위치에서 새로운 목표로 이동
-    if (oldWidget.x != widget.x || oldWidget.y != widget.y) {
-      final newTarget = Offset(widget.x, widget.y);
+      if (didHighlightChange) {
+        // 위치 애니메이션의 시작점을 현재 애니메이션 값으로 설정
+        positionTween.begin = positionAnimation.value ?? previousActualPosition ?? actualPosition;
+        positionTween.end = actualPosition;
 
-      // 현재 애니메이션 진행 중인 위치를 가져옴
-      final currentAnimatedPosition = _positionAnimation.value;
+        // 스케일 애니메이션의 시작점을 현재 스케일 값으로 설정
+        scaleTween.begin = scaleAnimation.value;
+        scaleTween.end = 1.0;
 
-      // 새로운 애니메이션을 현재 위치에서 시작
-      _positionAnimation = Tween<Offset>(
-        begin: currentAnimatedPosition, // 현재 애니메이션 위치에서 시작
-        end: newTarget,
-      ).animate(CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeInOut,
-      ));
+        animationController.forward(from: 0.0);
+      } else {
+        // 줌/이동 시에는 애니메이션 없이 바로 위치를 업데이트
+        animationController.stop();
+        positionTween.begin = actualPosition;
+        positionTween.end = actualPosition;
+        scaleTween.begin = 1.0;
+        scaleTween.end = 1.0;
+        
+        // 줌/이동 시에도 highlightedScorePositionP 값을 업데이트합니다.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            ref.read(highlightedScorePositionP.notifier).state = actualPosition.center;
+          }
+        });
+      }
+      return null;
+    }, [
+      actualPosition,
+      highlightData,
+      previousHighlightData
+    ]);
 
-      _currentPosition = newTarget;
+    useEffect(() {
+      void listener() {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final currentRect = positionAnimation.value;
+          if (currentRect != null && context.mounted) {
+            ref.read(highlightedScorePositionP.notifier).state = currentRect.center;
+          }
+        });
+      }
 
-      // 애니메이션을 처음부터 다시 시작
-      _animationController.reset();
-      _animationController.forward();
-    }
-  }
+      animationController.addListener(listener);
+      return () => animationController.removeListener(listener);
+    }, [
+      animationController,
+      positionAnimation
+    ]);
 
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _animationController,
+      animation: animationController,
       builder: (context, child) {
-        final position = _positionAnimation.value;
+        final currentRect = positionAnimation.value;
+        if (currentRect == null) {
+          return const SizedBox.shrink();
+        }
         return Positioned(
-          left: position.dx - widget.width / 2,
-          top: position.dy - widget.height / 2,
+          left: currentRect.left,
+          top: currentRect.top,
           child: Transform.scale(
-            scale: _scaleAnimation.value,
+            scale: scaleAnimation.value,
             child: Container(
-              width: widget.width,
-              height: widget.height,
+              width: currentRect.width,
+              height: currentRect.height,
               decoration: BoxDecoration(
-                color: widget.color,
-                border: Border.all(color: widget.borderColor, width: 2),
+                color: color,
+                border: Border.all(color: borderColor, width: 2),
                 borderRadius: BorderRadius.circular(4),
                 boxShadow: [
                   BoxShadow(
-                    color: widget.borderColor.withOpacity(0.3),
+                    color: borderColor.withOpacity(0.3),
                     blurRadius: 8,
                     spreadRadius: 2,
                   ),

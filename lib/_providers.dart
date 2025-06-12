@@ -13,9 +13,16 @@ final currentTabIdP = StateProvider<String>((ref) => KEY_HOME);
 final openTabsP = ListNotifierProvider<String>((ref) => ListNotifier<String>([]));
 
 // Score
-final currentScoreP = StateProvider<File>((ref) => File('/'));
-final scoreOffset = StateProvider<Offset>((ref) => Offset(220, 200));
-final scoreOffset2 = StateProvider<Offset>((ref) => Offset(240, 320));
-final scorePage = StateProvider<int>((ref) => 0);
+final currentScoreFileP = StateProvider<File>((ref) => File('/'));
+final predictedScorePositionP = StateProvider<Rect>((ref) => Rect.zero);
+final predictedScorePageP = StateProvider<int>((ref) => 0);
+
+final highlightedScorePositionP = StateProvider<Offset>((ref) => Offset.zero);
+
+// Score PDF
+final pdfSizeP = StateProvider<Size>((ref) => Size(1181, 834));
+final pdfOffsetP = StateProvider<Offset>((ref) => Offset.zero);
+final pdfZoomP = StateProvider<double>((ref) => 1);
+final pdfScaleFactorP = StateProvider<double>((ref) => 1);
 
 // Settings

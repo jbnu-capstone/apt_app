@@ -101,7 +101,6 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _recordAndSend() async {
     final now = DateTime.now();
-    print('보낸 시간: ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}');
     try {
       if (_isRecording) {
         _channel.sink.add(_audioData);

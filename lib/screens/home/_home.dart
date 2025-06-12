@@ -78,7 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _openPDF(File file) {
     if (file.existsSync()) {
-      ref.read(currentScoreP.notifier).state = file;
+      ref.read(currentScoreFileP.notifier).state = file;
       ref.read(currentTabIdP.notifier).state = 'score';
       context.go('/score', extra: file);
     } else {

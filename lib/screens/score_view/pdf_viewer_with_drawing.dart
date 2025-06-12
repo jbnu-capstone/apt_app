@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:apt/_providers.dart';
+import 'package:apt/screens/score_view/highlight.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,10 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   Color _selectedColor = Colors.red;
   double _selectedThickness = 3.0;
 
+  // PDF 페이지 정보 저장을 위한 변수들
+  Size? _pdfPageSize;
+  bool _isDocumentLoaded = false;
+
   @override
   void initState() {
     super.initState();
@@ -40,7 +45,7 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   Future<void> _loadDrawingFromJson() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final name = ref.watch(currentScoreP).path.split('/').last;
+      final name = ref.watch(currentScoreFileP).path.split('/').last;
       final file = File('${dir.path}/$name.drawing.json');
       if (!await file.exists()) return;
 
@@ -58,7 +63,7 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   Future<void> _saveDrawingToJson() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final name = ref.watch(currentScoreP).path.split('/').last;
+      final name = ref.watch(currentScoreFileP).path.split('/').last;
       final file = File('${dir.path}/$name.drawing.json');
       final data = _strokes.map((s) => s.toJson()).toList();
       await file.writeAsString(jsonEncode(data));
@@ -109,8 +114,6 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
 
     final double pdfX = (widgetPos.dx + scroll.dx) / zoom;
     final double pdfY = (widgetPos.dy + scroll.dy) / zoom;
-
-    print("$pdfX, $pdfY");
 
     final PdfStroke stroke = PdfStroke(
       page: _pdfController.pageNumber,
@@ -190,7 +193,7 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
     );
 
     if (shouldSave == true) {
-      final file = ref.read(currentScoreP);
+      final file = ref.read(currentScoreFileP);
       await _saveDrawingToJson();
     }
     if (context.mounted) {
@@ -203,10 +206,69 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
     }
   }
 
+  void _onDocumentLoaded(PdfDocumentLoadedDetails details) {
+    setState(() {
+      _isDocumentLoaded = true;
+    });
+
+    // PDF 페이지 사이즈를 provider에 할당
+    if (details.document.pages.count > 0) {
+      final page = details.document.pages[0];
+      final Size pageSize = Size(page.size.width, page.size.height);
+
+      ref.read(pdfSizeP.notifier).state = pageSize;
+    }
+
+    // PDF 문서가 로드된 후 초기 스크롤 위치 설정
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _updateScrollPosition();
+      }
+    });
+  }
+
+  void _updateScrollPosition() {
+    if (!_isDocumentLoaded || !mounted) return;
+
+    // `highlightedScorePositionP`는 하이라이트 위젯의 화면상 중앙 Y좌표입니다.
+    final highlightedPosition = ref.read(highlightedScorePositionP);
+
+    final screenSize = MediaQuery.of(context).size;
+    final screenHeight = screenSize.height;
+    final screenWidth = screenSize.width;
+
+    final currentScroll = _pdfController.scrollOffset;
+
+    final Offset targetOffset = currentScroll + highlightedPosition - Offset(screenWidth / 2, screenHeight / 2);
+
+    _pdfController.jumpTo(
+      xOffset: targetOffset.dx,
+      yOffset: targetOffset.dy,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen(scoreOffset, (prev, next) {
-      _pdfController.jumpTo(yOffset: next.dy);
+    // scoreOffset과 scorePage 변경을 모두 감지
+    ref.listen(predictedScorePositionP, (prev, next) {
+      if (_isDocumentLoaded) {
+        _updateScrollPosition();
+      }
+    });
+
+    ref.listen(predictedScorePageP, (prev, next) {
+      if (_isDocumentLoaded) {
+        _updateScrollPosition();
+      }
+    });
+
+    _pdfController.addListener(() {
+      final screenSize = MediaQuery.of(context).size;
+      final viewportWidth = screenSize.width;
+
+      ref.read(pdfOffsetP.notifier).state = _pdfController.scrollOffset;
+      ref.read(pdfZoomP.notifier).state = _pdfController.zoomLevel;
+      ref.read(pdfScaleFactorP.notifier).state = viewportWidth / ref.read(pdfSizeP).width;
     });
 
     return WillPopScope(
@@ -288,10 +350,14 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
         body: Stack(
           children: [
             SfPdfViewer.file(
-              ref.watch(currentScoreP),
+              ref.watch(currentScoreFileP),
               controller: _pdfController,
               enableDoubleTapZooming: true,
+              onDocumentLoaded: _onDocumentLoaded,
+              pageSpacing: 1,
+              scrollDirection: PdfScrollDirection.vertical,
             ),
+            Highlight(),
             IgnorePointer(
               ignoring: !_isDrawing && !_isErasing,
               child: GestureDetector(
