@@ -19,8 +19,10 @@ class PdfViewerWithDrawing extends ConsumerStatefulWidget {
   PdfViewerWithDrawingState createState() => PdfViewerWithDrawingState();
 }
 
-class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
+class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with TickerProviderStateMixin {
   late PdfViewerController _pdfController;
+  late AnimationController _scrollAnimationController;
+  late Animation<Offset> _scrollAnimation;
 
   List<PdfStroke> _strokes = [];
   PdfStroke? _currentStroke;
@@ -39,7 +41,29 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
   void initState() {
     super.initState();
     _pdfController = PdfViewerController();
+    
+    // 스크롤 애니메이션 컨트롤러 초기화
+    _scrollAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+
+    // 초기 애니메이션 설정 (현재 스크롤 위치에서 시작)
+    _scrollAnimation = Tween<Offset>(
+      begin: Offset.zero,
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _scrollAnimationController,
+      curve: Curves.linear,
+    ));
+    
     _loadDrawingFromJson();
+  }
+
+  @override
+  void dispose() {
+    _scrollAnimationController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadDrawingFromJson() async {
@@ -239,12 +263,39 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
 
     final currentScroll = _pdfController.scrollOffset;
 
-    final Offset targetOffset = currentScroll + highlightedPosition - Offset(screenWidth / 1.4, screenHeight / 2);
+    final Offset targetOffset = currentScroll + highlightedPosition - Offset(screenWidth / 2, screenHeight / 3);
 
-    _pdfController.jumpTo(
-      xOffset: targetOffset.dx,
-      yOffset: targetOffset.dy,
-    );
+    // 애니메이션을 사용하여 부드럽게 이동
+    _animateScrollTo(targetOffset);
+  }
+
+  void _animateScrollTo(Offset targetOffset) {
+    // 현재 스크롤 위치를 시작점으로 설정 (애니메이션 중간에서도 현재 위치에서 시작)
+    final currentOffset = _scrollAnimationController.isAnimating ? _scrollAnimation.value : _pdfController.scrollOffset;
+
+    // 새로운 Tween 생성
+    _scrollAnimation = Tween<Offset>(
+      begin: currentOffset,
+      end: targetOffset,
+    ).animate(CurvedAnimation(
+      parent: _scrollAnimationController,
+      curve: Curves.linear,
+    ));
+
+    // 애니메이션 리스너 추가
+    _scrollAnimation.addListener(_onScrollAnimationUpdate);
+
+    // 애니메이션 시작 (항상 0부터 시작)
+    _scrollAnimationController.forward(from: 0.0);
+  }
+
+  void _onScrollAnimationUpdate() {
+    if (_isDocumentLoaded && mounted) {
+      _pdfController.jumpTo(
+        xOffset: _scrollAnimation.value.dx,
+        yOffset: _scrollAnimation.value.dy,
+      );
+    }
   }
 
   @override
