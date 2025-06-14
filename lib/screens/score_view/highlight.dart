@@ -7,12 +7,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class Highlight extends HookConsumerWidget {
   final Color color;
-  final Color borderColor;
+  // final Color borderColor;
 
   const Highlight({
     super.key,
-    this.color = const Color(0x80FFFF00),
-    this.borderColor = Colors.orange,
+    this.color = const Color.fromARGB(0, 0, 0, 0),
+    // this.borderColor = Colors.orange,
   });
 
   @override
@@ -139,15 +139,15 @@ class Highlight extends HookConsumerWidget {
               height: currentRect.height,
               decoration: BoxDecoration(
                 color: color,
-                border: Border.all(color: borderColor, width: 2),
-                borderRadius: BorderRadius.circular(4),
-                boxShadow: [
-                  BoxShadow(
-                    color: borderColor.withOpacity(0.3),
-                    blurRadius: 8,
-                    spreadRadius: 2,
-                  ),
-                ],
+                // border: Border.all(color: borderColor, width: 2),
+                // borderRadius: BorderRadius.circular(4),
+                // boxShadow: [
+                //   BoxShadow(
+                //     color: borderColor.withAlpha(100),
+                //     blurRadius: 8,
+                //     spreadRadius: 2,
+                //   ),
+                // ],
               ),
             ),
           ),

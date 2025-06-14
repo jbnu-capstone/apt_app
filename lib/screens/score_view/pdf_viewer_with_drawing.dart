@@ -239,7 +239,7 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> {
 
     final currentScroll = _pdfController.scrollOffset;
 
-    final Offset targetOffset = currentScroll + highlightedPosition - Offset(screenWidth / 2, screenHeight / 2);
+    final Offset targetOffset = currentScroll + highlightedPosition - Offset(screenWidth / 1.4, screenHeight / 2);
 
     _pdfController.jumpTo(
       xOffset: targetOffset.dx,
