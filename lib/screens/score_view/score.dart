@@ -98,8 +98,8 @@ class ScoreState extends ConsumerState<ScoreView> {
         // PDF 뷰어
         Positioned.fill(child: pdfViewer),
         Positioned(
-          right: 32,
-          bottom: 32,
+          left: 40,
+          top: 70,
           child: MicOpenButton(
             onMicToggle: _onMicToggle,
           ),

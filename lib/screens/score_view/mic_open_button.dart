@@ -140,19 +140,34 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _isMicOpen ? Colors.red.withAlpha(26) : null,
+        color: _isMicOpen ? Colors.red.withAlpha(26) : Colors.grey.withAlpha(26),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: IconButton(
-        icon: Icon(
-          _isMicOpen ? Icons.mic : Icons.mic_off,
-          color: _isMicOpen ? Colors.red : Colors.grey,
-          size: 28,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: _toggleMic,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _isMicOpen ? '연주 멈추기' : '연주 시작하기',
+              style: TextStyle(
+                color: _isMicOpen ? Colors.red : Colors.grey,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              _isMicOpen ? Icons.pause : Icons.play_arrow,
+              color: _isMicOpen ? Colors.red : Colors.grey,
+              size: 28,
+            ),
+          ],
         ),
-        onPressed: _toggleMic,
-        tooltip: _isMicOpen ? '마이크 끄기' : '마이크 켜기',
       ),
     );
   }
+
 }

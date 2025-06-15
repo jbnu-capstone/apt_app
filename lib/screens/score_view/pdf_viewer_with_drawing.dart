@@ -94,7 +94,7 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('필기가 저장되었습니다.')),
+          const SnackBar(content: Text('저장되었습니다.')),
         );
       }
     } catch (e) {
@@ -198,35 +198,41 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with
   }
 
   Future<void> _handleBack() async {
-    final shouldSave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('저장하시겠습니까?'),
-        content: const Text('현재 드로잉을 저장하시겠습니까?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('아니요'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('예'),
-          ),
-        ],
-      ),
-    );
+    // final shouldSave = await showDialog<bool>(
+    //   context: context,
+    //   builder: (context) => AlertDialog(
+    //     title: const Text('저장하시겠습니까?'),
+    //     content: const Text('현재 드로잉을 저장하시겠습니까?'),
+    //     actions: [
+    //       TextButton(
+    //         onPressed: () => Navigator.of(context).pop(false),
+    //         child: const Text('아니요'),
+    //       ),
+    //       TextButton(
+    //         onPressed: () => Navigator.of(context).pop(true),
+    //         child: const Text('예'),
+    //       ),
+    //     ],
+    //   ),
+    // );
 
-    if (shouldSave == true) {
-      final file = ref.read(currentScoreFileP);
-      await _saveDrawingToJson();
-    }
+    // if (shouldSave == true) {
+    //   final file = ref.read(currentScoreFileP);
+    //   await _saveDrawingToJson();
+    // }
+    // if (context.mounted) {
+    //   context.go('/');
+
+    //   final tabId = ref.read(currentTabIdP);
+    //   if (tabId == 'score') {
+    //     Navigator.of(context).pop();
+    //   }
+    // }
+    await _saveDrawingToJson();
+
+    // 저장 끝나면 뒤로
     if (context.mounted) {
-      context.go('/');
-
-      final tabId = ref.read(currentTabIdP);
-      if (tabId == 'score') {
-        Navigator.of(context).pop();
-      }
+      Navigator.of(context).pop();
     }
   }
 
@@ -324,15 +330,18 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with
 
     return WillPopScope(
       onWillPop: () async {
-        await _handleBack();
-        return false;
+        await _saveDrawingToJson();
+        return true;
       },
       child: Scaffold(
         appBar: AppBar(
           title: const Text('PDF'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: _handleBack,
+            onPressed: () async {
+              await _saveDrawingToJson();
+              context.go('/');
+            },
           ),
           actions: [
             Row(
