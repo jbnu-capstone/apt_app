@@ -1,12 +1,13 @@
-import 'dart:io';
-
+import 'package:apt/screens/1_splash/_splash.dart';
+import 'package:apt/screens/2_login/login.dart';
+import 'package:apt/screens/3_screen/_screen.dart';
+import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_template/screens/home/_home.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
-import 'screens/score_view/pdf_viewer.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 void removeHive() {}
 
@@ -15,9 +16,19 @@ Future<void> hiveInit() async {
   // Hive.registerAdapter(SomeAdapter());
 }
 
+Future<void> grantPermission() async {
+  await Permission.microphone.request();
+}
+
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: ".env");
   await hiveInit();
+  networkUtil = NetworkUtil();
+
   runApp(ProviderScope(child: MyApp()));
+
+  await grantPermission();
 }
 
 final themeSeedColorProvider = StateProvider<Color>((ref) => Colors.deepPurple);
@@ -25,19 +36,41 @@ final themeSeedColorProvider = StateProvider<Color>((ref) => Colors.deepPurple);
 class MyApp extends ConsumerWidget {
   MyApp({super.key});
 
-  /*---------go_router---------*/
   final GoRouter _router = GoRouter(
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const HomeScreen(),
-      ),
-      GoRoute(
-        path: '/pdf-viewer',
-        builder: (context, state) {
-          final pdfFile = state.extra as File;
-          return PdfViewer(pdfFile: pdfFile);
+      ShellRoute(
+        builder: (context, state, child) {
+          return Scaffold(
+            body: SafeArea(
+              child: child,
+            ),
+          );
         },
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (c, s) => Splash(),
+          ),
+          GoRoute(
+            path: '/login',
+            builder: (c, s) => Login(),
+          ),
+          GoRoute(
+            path: '/screen',
+            builder: (c, s) => Screen(),
+          )
+          // GoRoute(
+          //   path: '/home',
+          //   builder: (context, state) => const HomeScreen(),
+          // ),
+          // GoRoute(
+          //   path: '/score',
+          //   builder: (context, state) {
+          //     final pdfFile = state.extra as File;
+          //     return PdfViewer(pdfFile: pdfFile);
+          //   },
+          // ),
+        ],
       ),
     ],
   );
@@ -48,7 +81,7 @@ class MyApp extends ConsumerWidget {
     final themeSeedColor = ref.watch(themeSeedColorProvider);
 
     return MaterialApp.router(
-      title: 'APT: Auto Page Turner',
+      title: 'APT',
       theme: ThemeData(
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(

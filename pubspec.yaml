@@ -1,5 +1,5 @@
 # TODO: change here
-name: flutter_template
+name: apt
 description: flutter template with some useful packages.
 publish_to: 'none'
 
@@ -22,12 +22,12 @@ dependencies:
   hive_flutter: 
 
   # Network
-  socket_io_client:
+  web_socket_channel:
 
   # Audio
   record:
   permission_handler:
-  logging: ^1.2.0
+  logger: ^2.5.0
 
   # Login
   google_sign_in:
@@ -49,15 +49,18 @@ dependencies:
   # files
   file_picker:
   pdf: ^3.11.3
+  pdfx:
   flutter_pdfview: ^1.4.0
   syncfusion_flutter_pdfviewer: ^29.1.37
   printing: ^5.14.2
-  pdfx: ^2.9.0
+  flutter_dotenv:
 
   # path
   go_router: ^14.8.1 
   path_provider:
 
+  # Added from the code block
+  flutter_sound: ^9.2.13
 
 dev_dependencies:
   flutter_test:
@@ -80,7 +83,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-   - assets/icons/eraser.png
+    - .env
+    - assets/icons/eraser.png
 
   fonts:
     - family: IBMPlexSansKR

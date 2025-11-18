@@ -1,33 +1,32 @@
 import 'dart:io';
 
+import 'package:apt/_providers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class Home extends ConsumerStatefulWidget {
+  const Home({super.key});
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  HomeState createState() => HomeState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  File? _pdfFile;
+class HomeState extends ConsumerState<Home> {
+  final String _pdfFileName = 'NONE';
 
   Future<void> _pickPDF() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
+      allowedExtensions: [
+        'pdf'
+      ],
     );
 
     if (result != null) {
-      setState(() {
-        _pdfFile = File(result.files.single.path!);
-      });
-      // Navigate to the PDF viewer screen
-      context.go('/pdf-viewer', extra: _pdfFile);
-    } else {
-      // User canceled the picker
+      final File file = File(result.files.single.path!);
+      ref.read(currentScoreP.notifier).state = file;
+      ref.read(currentTabIdP.notifier).state = 'score';
     }
   }
 
@@ -45,11 +44,10 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: _pickPDF,
               child: const Text('Upload PDF'),
             ),
-            if (_pdfFile != null)
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text('Selected PDF: ${_pdfFile!.path}'),
-              ),
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Text('Selected PDF: $_pdfFileName'),
+            ),
           ],
         ),
       ),

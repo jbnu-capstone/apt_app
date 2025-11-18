@@ -17,16 +17,15 @@ class Highlight extends StatefulWidget {
   });
 
   @override
-  _HighlightState createState() => _HighlightState();
+  HighlightState createState() => HighlightState();
 }
 
-class _HighlightState extends State<Highlight> with SingleTickerProviderStateMixin {
+class HighlightState extends State<Highlight> with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<Offset> _positionAnimation;
   late Animation<double> _scaleAnimation;
 
   Offset _currentPosition = Offset.zero;
-  final bool _isFirstBuild = true;
 
   @override
   void initState() {

@@ -1,23 +1,23 @@
 import 'dart:convert'; // JSON 인코딩/디코딩
 import 'dart:io';
 
+import 'package:apt/_providers.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart'; // 로컬 저장소 경로 가져오기
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
-class PdfViewer extends StatefulWidget {
-  final File pdfFile;
-
-  const PdfViewer({super.key, required this.pdfFile});
+class PdfViewer extends ConsumerStatefulWidget {
+  const PdfViewer({super.key});
 
   @override
-  State<PdfViewer> createState() => _PdfViewerState();
+  ConsumerState<PdfViewer> createState() => PdfViewerState();
 }
 
-class _PdfViewerState extends State<PdfViewer> {
+class PdfViewerState extends ConsumerState<PdfViewer> {
   late PdfViewerController _pdfViewerController;
   final List<Offset> _points = []; // 드로잉 포인트 저장
+
   bool _isDrawing = false; // 드로잉 모드 활성화 여부
   bool _isErasing = false; // 지우개 모드 활성화 여부
 
@@ -112,7 +112,7 @@ class _PdfViewerState extends State<PdfViewer> {
             onPressed: () async {
               final canPop = await _onWillPop();
               if (canPop) {
-                context.go('/'); // 홈 화면으로 이동
+                ref.read(currentTabIdP.notifier).state = 'home';
               }
             },
           ),
@@ -147,34 +147,35 @@ class _PdfViewerState extends State<PdfViewer> {
         body: Stack(
           children: [
             SfPdfViewer.file(
-              widget.pdfFile,
+              ref.watch(currentScoreP),
               controller: _pdfViewerController,
             ),
-            GestureDetector(
-              onPanUpdate: (details) {
-                RenderBox renderBox = context.findRenderObject() as RenderBox;
-                Offset localPosition = renderBox.globalToLocal(details.globalPosition);
+            if (_isDrawing)
+              GestureDetector(
+                onPanUpdate: (details) {
+                  RenderBox renderBox = context.findRenderObject() as RenderBox;
+                  Offset localPosition = renderBox.globalToLocal(details.globalPosition);
 
-                if (_isDrawing) {
-                  setState(() {
-                    _points.add(localPosition); // 드로잉 포인트 추가
-                  });
-                } else if (_isErasing) {
-                  _eraseDrawing(localPosition); // 지우개로 포인트 삭제
-                }
-              },
-              onPanEnd: (details) {
-                if (_isDrawing) {
-                  setState(() {
-                    _points.add(Offset.zero); // 드로잉 종료 표시
-                  });
-                }
-              },
-              child: CustomPaint(
-                painter: DrawingPainter(_points),
-                size: Size.infinite,
+                  if (_isDrawing) {
+                    setState(() {
+                      _points.add(localPosition); // 드로잉 포인트 추가
+                    });
+                  } else if (_isErasing) {
+                    _eraseDrawing(localPosition); // 지우개로 포인트 삭제
+                  }
+                },
+                onPanEnd: (details) {
+                  if (_isDrawing) {
+                    setState(() {
+                      _points.add(Offset.zero); // 드로잉 종료 표시
+                    });
+                  }
+                },
+                child: CustomPaint(
+                  painter: DrawingPainter(_points),
+                  size: Size.infinite,
+                ),
               ),
-            ),
           ],
         ),
       ),

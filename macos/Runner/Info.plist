@@ -28,5 +28,21 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>GIDClientID</key>
+	<string>757125510548-efkufarut6arppe0lad3dppmnsjtr993.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.757125510548-efkufarut6arppe0lad3dppmnsjtr993</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
