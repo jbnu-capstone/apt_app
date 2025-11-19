@@ -28,6 +28,7 @@ dependencies:
   record:
   permission_handler:
   logger: ^2.5.0
+  audioplayers:
 
   # Login
   google_sign_in:
@@ -85,6 +86,7 @@ flutter:
   assets:
     - .env
     - assets/icons/eraser.png
+    - assets/sounds/metronome.mp3
 
   fonts:
     - family: IBMPlexSansKR
