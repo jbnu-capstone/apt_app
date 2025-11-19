@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:apt/_providers.dart';
 import 'package:apt/screens/score_view/highlight.dart';
+import 'package:apt/screens/score_view/metronome.dart';
+import 'package:apt/screens/score_view/tuner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,6 +31,8 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with
 
   bool _isDrawing = false;
   bool _isErasing = false;
+  bool _showTuner = false;
+  bool _showMetronome = false;
 
   Color _selectedColor = Colors.red;
   double _selectedThickness = 3.0;
@@ -398,6 +402,32 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with
                   onPressed: _saveDrawingToJson,
                   tooltip: '필기 저장',
                 ),
+                IconButton(
+                  icon: Icon(
+                    Icons.graphic_eq,
+                    color: _showTuner ? Colors.blue : null,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _showTuner = !_showTuner;
+                      if (_showTuner) _showMetronome = false;
+                    });
+                  },
+                  tooltip: '튜너',
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.av_timer,
+                    color: _showMetronome ? Colors.blue : null,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _showMetronome = !_showMetronome;
+                      if (_showMetronome) _showTuner = false;
+                    });
+                  },
+                  tooltip: '메트로놈',
+                ),
               ]
                   .expand((w) => [
                         w,
@@ -434,6 +464,35 @@ class PdfViewerWithDrawingState extends ConsumerState<PdfViewerWithDrawing> with
                 ),
               ),
             ),
+            if (_showTuner)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 500,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1c1c1c),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: const TunerSurface(isInline: true),
+                  ),
+                ),
+              ),
+            if (_showMetronome)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(12),
+                  child: const Metronome(),
+                ),
+              ),
           ],
         ),
       ),
