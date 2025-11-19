@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:logging/logging.dart';
-
-final _logger = Logger('LoginScreen');
-
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -12,27 +8,42 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
   GoogleSignInAccount? _user;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeGoogleSignIn();
+  }
+
+  Future<void> _initializeGoogleSignIn() async {
+    await GoogleSignIn.instance.initialize();
+    GoogleSignIn.instance.authenticationEvents.listen((event) {
+      setState(() {
+        _user = switch (event) {
+          GoogleSignInAuthenticationEventSignIn() => event.user,
+          GoogleSignInAuthenticationEventSignOut() => null,
+        };
+      });
+    });
+  }
 
   Future<void> _handleSignIn() async {
     try {
-      final user = await _googleSignIn.signIn();
-      if (user != null) {
-        setState(() {
-          _user = user;
-        });
+      if (GoogleSignIn.instance.supportsAuthenticate()) {
+        await GoogleSignIn.instance.authenticate(scopeHint: [
+          'email'
+        ]);
+      } else {
+        print('이 플랫폼에서는 플랫폼별 로그인 UI가 필요합니다.');
       }
     } catch (error) {
-      _logger.severe('로그인 실패: $error');
+      print('로그인 오류: $error');
     }
   }
 
   Future<void> _handleSignOut() async {
-    await _googleSignIn.signOut();
-    setState(() {
-      _user = null;
-    });
+    await GoogleSignIn.instance.signOut();
   }
 
   @override
