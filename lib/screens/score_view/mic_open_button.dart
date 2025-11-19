@@ -50,7 +50,6 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _startRecording() async {
     try {
-
       await _audioRecorder.openRecorder();
 
       setState(() {
@@ -64,8 +63,8 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
         codec: Codec.pcm16,
         toStream: _streamController.sink,
         numChannels: 1,
-        sampleRate: 44100,
-        bitRate: 705600,
+        sampleRate: 22050,
+        bitRate: 352800,
       );
 
       if (_streamSubscription == null) {
@@ -102,7 +101,6 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
 
   Future<void> _recordAndSend() async {
     final now = DateTime.now();
-    print('보낸 시간: ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}');
     try {
       if (_isRecording) {
         _channel.sink.add(_audioData);
@@ -142,19 +140,34 @@ class MicOpenButtonState extends ConsumerState<MicOpenButton> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _isMicOpen ? Colors.red.withAlpha(26) : null,
+        color: _isMicOpen ? Colors.red.withAlpha(26) : Colors.grey.withAlpha(26),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: IconButton(
-        icon: Icon(
-          _isMicOpen ? Icons.mic : Icons.mic_off,
-          color: _isMicOpen ? Colors.red : Colors.grey,
-          size: 28,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: _toggleMic,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _isMicOpen ? '연주 멈추기' : '연주 시작하기',
+              style: TextStyle(
+                color: _isMicOpen ? Colors.red : Colors.grey,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              _isMicOpen ? Icons.pause : Icons.play_arrow,
+              color: _isMicOpen ? Colors.red : Colors.grey,
+              size: 28,
+            ),
+          ],
         ),
-        onPressed: _toggleMic,
-        tooltip: _isMicOpen ? '마이크 끄기' : '마이크 켜기',
       ),
     );
   }
+
 }

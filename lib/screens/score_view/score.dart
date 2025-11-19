@@ -3,18 +3,17 @@
 import 'dart:convert';
 
 import 'package:apt/_providers.dart';
-import 'package:apt/screens/3_screen/_score/highlight.dart';
-import 'package:apt/screens/3_screen/_score/mic_open_button.dart';
-import 'package:apt/screens/3_screen/_score/pdf_viewer.dart';
+import 'package:apt/screens/score_view/mic_open_button.dart';
+import 'package:apt/screens/score_view/pdf_viewer_with_drawing.dart';
 import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-class Score extends ConsumerStatefulWidget {
+class ScoreView extends ConsumerStatefulWidget {
   final Function(double x, double y)? onTap;
 
-  const Score({
+  const ScoreView({
     super.key,
     this.onTap,
   });
@@ -23,9 +22,9 @@ class Score extends ConsumerStatefulWidget {
   ScoreState createState() => ScoreState();
 }
 
-class ScoreState extends ConsumerState<Score> {
+class ScoreState extends ConsumerState<ScoreView> {
   late WebSocketChannel _channel;
-  Offset? _highlightPosition; // 단일 하이라이트 위치
+  Rect? _highlightPosition;
   bool _isMicActive = false;
   bool _isInitialized = false;
 
@@ -44,10 +43,6 @@ class ScoreState extends ConsumerState<Score> {
     }
   }
 
-  Offset calculateCoords(Offset point) {
-    return Offset(1, 1);
-  }
-
   void _initializeWebSocket() {
     print("initWebSocket!");
     try {
@@ -55,25 +50,20 @@ class ScoreState extends ConsumerState<Score> {
 
       _channel.stream.listen(
         (message) {
-          print("MESSAGE: $message");
-
-          if (message.toString().contains("x1")) {
+          if (mounted && message.toString().contains("x1")) {
             Map<String, dynamic> data = jsonDecode(message);
 
-            if (data.length == 4) {
+            if (data.length == 5) {
               double x1 = double.parse(data["x1"].toString());
               double y1 = double.parse(data["y1"].toString());
               double x2 = double.parse(data["x2"].toString());
               double y2 = double.parse(data["y2"].toString());
-              int page = int.parse(data["page_number"].toString());
+              int page = double.parse(data["page_number"].toString()).toInt();
 
-              ref.read(scoreOffset.notifier).state = Offset(x1, y1);
-              ref.read(scorePage.notifier).state = page;
+              ref.read(predictedScorePositionP.notifier).state = Rect.fromLTRB(x1, y1, x2, y2);
+              ref.read(predictedScorePageP.notifier).state = page;
 
-              print("POINT: ${ref.read(scoreOffset).toString()}");
-
-              final now = DateTime.now();
-              print("받은 시간 : ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}.${now.millisecond.toString().padLeft(3, '0')}");
+              print("변환 후 POINT: ($x1, $y1) ($x2, $y2), ${page + 1}");
             }
           }
         },
@@ -100,34 +90,21 @@ class ScoreState extends ConsumerState<Score> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          // PDF 뷰어와 하이라이트 영역
-          Expanded(
-            child: Stack(
-              children: [
-                // PDF 뷰어
-                Positioned.fill(child: PdfViewer()),
-                // 단일 하이라이트
-                if (_highlightPosition != null)
-                  Highlight(
-                    x: _highlightPosition!.dx,
-                    y: _highlightPosition!.dy,
-                    size: 24,
-                  ),
-                Positioned(
-                  right: 16,
-                  bottom: 16,
-                  child: MicOpenButton(
-                    onMicToggle: _onMicToggle,
-                  ),
-                ),
-              ],
-            ),
+    const pdfViewer = PdfViewerWithDrawing();
+    _highlightPosition = ref.watch(predictedScorePositionP);
+
+    return Stack(
+      children: [
+        // PDF 뷰어
+        Positioned.fill(child: pdfViewer),
+        Positioned(
+          left: 40,
+          top: 70,
+          child: MicOpenButton(
+            onMicToggle: _onMicToggle,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

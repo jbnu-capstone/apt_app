@@ -1,6 +1,5 @@
-import 'package:apt/screens/1_splash/_splash.dart';
-import 'package:apt/screens/2_login/login.dart';
-import 'package:apt/screens/3_screen/_screen.dart';
+import 'package:apt/screens/home/_home.dart';
+import 'package:apt/screens/score_view/score.dart';
 import 'package:apt/util/network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -22,8 +21,8 @@ Future<void> grantPermission() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: ".env");
   await hiveInit();
+  await dotenv.load(fileName: ".env");
   networkUtil = NetworkUtil();
 
   runApp(ProviderScope(child: MyApp()));
@@ -49,27 +48,12 @@ class MyApp extends ConsumerWidget {
         routes: [
           GoRoute(
             path: '/',
-            builder: (c, s) => Splash(),
+            builder: (c, s) => HomeScreen(),
           ),
           GoRoute(
-            path: '/login',
-            builder: (c, s) => Login(),
-          ),
-          GoRoute(
-            path: '/screen',
-            builder: (c, s) => Screen(),
+            path: '/score',
+            builder: (c, s) => ScoreView(),
           )
-          // GoRoute(
-          //   path: '/home',
-          //   builder: (context, state) => const HomeScreen(),
-          // ),
-          // GoRoute(
-          //   path: '/score',
-          //   builder: (context, state) {
-          //     final pdfFile = state.extra as File;
-          //     return PdfViewer(pdfFile: pdfFile);
-          //   },
-          // ),
         ],
       ),
     ],
